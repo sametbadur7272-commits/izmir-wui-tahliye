@@ -1,0 +1,94 @@
+# İzmir WUI Tahliye Projesi, Aşama 2 ayarları
+# Etiketler: VARSAYIM = ön değer, değiştirilebilir; TODO-LITERATUR = literatürden doğrulanacak
+
+crs_projected: "EPSG:5253"     # TUREF/TM27
+crs_geographic: "EPSG:4326"
+
+study_areas:
+  buca:
+    role: ana_pilot
+    district: "Buca"
+    neighborhoods: ["Zafer", "Yıldızlar", "Kaynaklar"]
+  bornova_yakakoy:
+    role: karsilastirma
+    district: "Bornova"
+    neighborhoods: ["Yakaköy"]
+
+wui:
+  wui_buffer_m: 200          # VARSAYIM: orman kenarına bu mesafedeki yerleşim "arayüz" sayılır
+  network_buffer_m: 3000     # VARSAYIM: çıkış yollarını görmek için çalışma alanı dışına genişleme
+
+roads:
+  # eksik hız (km/s)   # VARSAYIM, TODO-LITERATUR
+  default_speed_kmh:
+    motorway: 90
+    trunk: 70
+    primary: 50
+    secondary: 50
+    tertiary: 40
+    residential: 30
+    unclassified: 30
+    service: 20
+    track: 15   # VARSAYIM: orman/toprak yol hızı (duyarlılık: 10 ve 20 km/s)
+  # eksik şerit sayısı  # VARSAYIM
+  default_lanes:
+    motorway: 2
+    trunk: 2
+    primary: 2
+    secondary: 2
+    tertiary: 1
+    residential: 1
+    unclassified: 1
+    service: 1
+  # şerit başına kapasite (araç/saat)  # VARSAYIM, TODO-LITERATUR
+  lane_capacity_vph:
+    motorway: 2000
+    trunk: 1800
+    primary: 1800
+    secondary: 1600
+    tertiary: 1400
+    residential: 900
+    unclassified: 900
+    service: 600
+
+buildings:
+  default_levels_method: "mahalle_medyan"   # VARSAYIM: eksik kat sayısı mahalle medyanı ile
+  exclude_non_residential_for_population: true
+
+population:
+  source_preference: "TUIK_ADNKS_en_guncel"
+  fallback: "nufus_giris.csv"   # değer uydurma, kullanıcıdan iste
+
+terrain:
+  dem: "Copernicus_GLO30"
+  landcover: "ESA_WorldCover_10m"   # alternatif: CORINE
+  burnt_area_sources: ["EFFIS", "Sentinel2_dNBR"]
+
+reproducibility:
+  seed: 42
+
+evacuation:
+  snap_threshold_m: 100          # VARSAYIM: bina-düğüm eşleştirme maksimum mesafe eşiği
+  persons_per_vehicle: [2.0, 2.5, 3.0]  # VARSAYIM, TODO-LITERATUR: kişi/araç dönüşüm duyarlılığı
+  area_cap_quantile: 0.95        # VARSAYIM: Yöntem B'de büyük konut-dışı olabilecek yapılar için P95 tavanı
+  t_uyari_min: [0, 15, 30, 60]   # SENARYO PARAMETRESİ: uyarı süresi (dk) — gerçekçi değer kullanıcı/kaynak ile seçilecek
+  t_prep_min: [0, 15, 30]        # SENARYO PARAMETRESİ: hazırlık süresi (dk) — gerçekçi değer kullanıcı/kaynak ile seçilecek
+
+fire_hazard:
+  # Scott & Burgan 40 (FBFM40) sayısal kodları # VARSAYIM
+  fuel_map_base:
+    10: 165   # Tree cover -> TU5
+    20: 145   # Shrubland -> SH5
+    30: 102   # Grassland -> GR2
+    50: 91    # Built-up -> NB1 (yanmaz)
+    60: 99    # Bare/sparse -> NB9 (yanmaz)
+    80: 98    # Water -> NB8 (yanmaz)
+  cropland_variants:
+    gr1: 101  # Tarım Sürüm A: GR1 (düşük/hasatlı)
+    gr2: 102  # Tarım Sürüm B: GR2 (bakımsız ot/zeytinlik altı)
+  tree_variants:
+    tu5: 165  # Orman Sürüm A: TU5 (yoğun alt örtü)
+    tl8: 188  # Orman Sürüm B: TL8 (uzun ibreli çöp/döküntü)
+  shrub_variants:
+    sh5: 145  # Çalılık Sürüm A: SH5 (yüksek maki)
+    sh7: 147  # Çalılık Sürüm B: SH7 (çok yüksek/yoğun maki)

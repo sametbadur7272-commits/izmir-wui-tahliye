@@ -1,0 +1,4 @@
+.venv/
+.venv_nfdrs/
+__pycache__/
+*.pyc

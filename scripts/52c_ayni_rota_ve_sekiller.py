@@ -1,0 +1,554 @@
+"""4.10 Tutarlılık Düzeltmeleri Adım 2 (Paralel aynı rotalı gecikme + huniler + fig2/3/4):
+sumo_tek_tanim_tohumlar.csv zaten kaydedildiği için yalnızca:
+- Zafer & Kaynaklar aynı rotalı gecikme (6 paralel işçi) + Zafer F132 v_13 rota karşılaştırması
+- 4 maks temsilci çıkış huniler tablosu
+- fig2, fig3, fig4 yeniden çizimi
+"""
+
+from __future__ import annotations
+
+import concurrent.futures
+import importlib.util
+import math
+import os
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import geopandas as gpd
+import matplotlib.pyplot as plt
+import networkx as nx
+import numpy as np
+import pandas as pd
+import traci
+from matplotlib import colors
+from scipy.sparse.csgraph import dijkstra
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+PROC_DIR = ROOT / "data" / "processed"
+SUMO_DIR = PROC_DIR / "sumo"
+TAB_DIR = ROOT / "outputs" / "tables"
+FIG_DIR = ROOT / "outputs" / "figures"
+SUMO_EXE = Path(sys.executable).parent / "sumo.exe"
+
+plt.rcParams["font.sans-serif"] = ["DejaVu Sans", "Arial"]
+plt.rcParams["axes.unicode_minus"] = False
+
+_spec22 = importlib.util.spec_from_file_location("m22", ROOT / "scripts" / "22_mtt_kosu.py")
+m22 = importlib.util.module_from_spec(_spec22)
+assert _spec22.loader is not None
+_spec22.loader.exec_module(m22)
+
+_spec26 = importlib.util.spec_from_file_location("m26", ROOT / "scripts" / "26_waset_wrset_hane.py")
+m26 = importlib.util.module_from_spec(_spec26)
+assert _spec26.loader is not None
+_spec26.loader.exec_module(m26)
+
+_spec27 = importlib.util.spec_from_file_location("m27", ROOT / "scripts" / "27_dinamik_yeniden_yonlendirme.py")
+m27 = importlib.util.module_from_spec(_spec27)
+assert _spec27.loader is not None
+_spec27.loader.exec_module(m27)
+
+
+def allocate_vehicles(pops: np.ndarray, ppv: float, rng: np.random.Generator) -> np.ndarray:
+    exact = pops / ppv
+    base = np.floor(exact).astype(int)
+    rem = exact - base
+    need = int(round(float(np.sum(exact)))) - int(np.sum(base))
+    alloc = base.copy()
+    if need > 0 and np.sum(rem) > 0:
+        chosen = rng.choice(len(pops), size=need, replace=False, p=rem / np.sum(rem))
+        alloc[chosen] += 1
+    return alloc
+
+
+def worker_kap_pair(args: tuple) -> tuple[str, tuple[str, str], float, list[str]]:
+    rid, net_xml_str, fe, le, cs, idx_p = args
+    krou = SUMO_DIR / f"sr2k_{rid}_{idx_p}.rou.xml"
+    kveh = SUMO_DIR / f"sr2k_{rid}_{idx_p}_v.xml"
+    r1 = ET.Element("routes")
+    ET.SubElement(r1, "vType", id="car", accel="2.6", decel="4.5", length="4.5", minGap="2.5", maxSpeed="35.0")
+    ET.SubElement(r1, "trip", id="v_1", type="car", depart="2700.0", departLane="best", **{"from": fe, "to": le})
+    ET.ElementTree(r1).write(krou, encoding="utf-8", xml_declaration=True)
+    wp = 25000 + (os.getpid() % 20000)
+    started = False
+    for p_try in (wp, wp + 1, wp + 2):
+        try:
+            traci.start([
+                str(SUMO_EXE), "-n", net_xml_str, "-r", str(krou),
+                "--begin", "2700", "--step-length", "5.0",
+                "--device.rerouting.probability", "1.0", "--device.rerouting.period", "15",
+                "--vehroute-output", str(kveh), "--ignore-route-errors", "true", "--time-to-teleport", "-1",
+                "--no-warnings", "true", "--no-step-log", "true",
+            ], port=p_try)
+            started = True
+            break
+        except Exception:
+            continue
+    if not started:
+        krou.unlink(missing_ok=True)
+        return rid, (fe, le), np.nan, []
+    cp2 = 0
+    cl2 = set()
+    while cp2 < len(cs) and cs[cp2][0] <= 2700.0:
+        traci.edge.setDisallowed(cs[cp2][1], ["passenger"])
+        cl2.add(cs[cp2][1])
+        cp2 += 1
+    dur_k = np.nan
+    try:
+        while traci.simulation.getMinExpectedNumber() > 0:
+            tc2 = traci.simulation.getTime()
+            if tc2 > 7200.0:
+                break
+            while cp2 < len(cs) and cs[cp2][0] <= tc2:
+                eid = cs[cp2][1]
+                if eid not in cl2:
+                    for cv in traci.edge.getLastStepVehicleIDs(eid):
+                        traci.vehicle.remove(cv)
+                    traci.edge.setDisallowed(eid, ["passenger"])
+                    cl2.add(eid)
+                cp2 += 1
+            traci.simulationStep()
+            tn2 = traci.simulation.getTime()
+            if "v_1" in traci.simulation.getArrivedIDList():
+                dur_k = (tn2 - 2700.0) / 60.0
+                break
+            if not traci.vehicle.getIDList() and traci.simulation.getMinExpectedNumber() == 0:
+                break
+    finally:
+        traci.close()
+    rt_list = []
+    if math.isfinite(dur_k) and kveh.exists():
+        el = ET.parse(kveh).getroot().find("vehicle/route")
+        if el is not None:
+            rt_list = el.attrib.get("edges", "").split()
+    krou.unlink(missing_ok=True)
+    kveh.unlink(missing_ok=True)
+    return rid, (fe, le), dur_k, rt_list
+
+
+def main() -> None:
+    t_start = time.perf_counter()
+    mat_f = pd.read_csv(TAB_DIR / "mtt_kosu_matrisi_f.csv")
+    ign_f = pd.read_csv(TAB_DIR / "atesleme_s5_esit_f.csv").set_index("point_id")
+    df_can_all = pd.read_csv(TAB_DIR / "sumo_tek_tanim_tohumlar.csv")
+
+    G, sinks = m27._prepare_graph_and_sinks("buca")
+    D = m27._build_simple_digraph(G)
+    D_rev = D.reverse(copy=False)
+    _, base_paths_buca = nx.multi_source_dijkstra(D_rev, sinks, weight="travel_time_s")
+    hdf_buca, _ = m26.build_area_household_routes("buca")
+    edges_buca = gpd.read_file(PROC_DIR / "roads_buca.gpkg", layer="edges").to_crs(5253)
+    nodes_buca = gpd.read_file(PROC_DIR / "roads_buca.gpkg", layer="nodes").to_crs(5253)
+    ctx_buca = m22.prepare_area_context("buca")
+    edg_tree_b = ET.parse(SUMO_DIR / "buca.edg.xml")
+    uv_to_eids_b, eid_to_uv_b = {}, {}
+    for el in edg_tree_b.getroot().findall("edge"):
+        u, v = int(el.attrib["from"]), int(el.attrib["to"])
+        uv_to_eids_b.setdefault((u, v), []).append(el.attrib["id"])
+        eid_to_uv_b[el.attrib["id"]] = (u, v)
+    uv_to_eid_b = {k: v[0] for k, v in uv_to_eids_b.items()}
+
+    # Yakaköy F086 hunisi için Yakaköy ağı
+    G_y, sinks_y = m27._prepare_graph_and_sinks("bornova_yakakoy")
+    D_y = m27._build_simple_digraph(G_y)
+    D_rev_y = D_y.reverse(copy=False)
+    _, base_paths_y = nx.multi_source_dijkstra(D_rev_y, sinks_y, weight="travel_time_s")
+    hdf_y, _ = m26.build_area_household_routes("bornova_yakakoy")
+    ctx_y = m22.prepare_area_context("bornova_yakakoy")
+    edg_tree_y = ET.parse(SUMO_DIR / "bornova_yakakoy.edg.xml")
+    uv_to_eids_y, eid_to_uv_y = {}, {}
+    for el in edg_tree_y.getroot().findall("edge"):
+        u, v = int(el.attrib["from"]), int(el.attrib["to"])
+        uv_to_eids_y.setdefault((u, v), []).append(el.attrib["id"])
+        eid_to_uv_y[el.attrib["id"]] = (u, v)
+    uv_to_eid_y = {k: v[0] for k, v in uv_to_eids_y.items()}
+
+    zk_rids = ["F132", "F129", "F113", "F360", "F326", "F330"]
+    maks_4 = ["F086", "F132", "F360", "F232"]
+    target_rids = ["F086", "F132", "F129", "F113", "F360", "F326", "F330", "F232"]
+
+    csr_cache = {}
+    kal_info = {}
+    kap_tasks = []
+    funnel_rows = []
+    base_all = {}
+
+    for rid in target_rids:
+        rdict = mat_f[mat_f["run_id"] == rid].iloc[0].to_dict()
+        rdict["forest_waf"] = 1.00
+        area = str(rdict["area"])
+        mah = str(rdict["mahalle"])
+        rep_tip = "maks" if rid in maks_4 else ("P90" if rid in ("F129", "F326") else "medyan")
+        ctx = ctx_y if area == "bornova_yakakoy" else ctx_buca
+        D_cur = D_y if area == "bornova_yakakoy" else D
+        D_rev_cur = D_rev_y if area == "bornova_yakakoy" else D_rev
+        sinks_cur = sinks_y if area == "bornova_yakakoy" else sinks
+        bp_cur = base_paths_y if area == "bornova_yakakoy" else base_paths_buca
+        hdf_cur = hdf_y if area == "bornova_yakakoy" else hdf_buca
+        uv_to_eid = uv_to_eid_y if area == "bornova_yakakoy" else uv_to_eid_b
+        uv_to_eids = uv_to_eids_y if area == "bornova_yakakoy" else uv_to_eids_b
+        eid_to_uv = eid_to_uv_y if area == "bornova_yakakoy" else eid_to_uv_b
+        net_xml = SUMO_DIR / f"{area}.net.xml"
+
+        ck = (area, rdict["period"], rdict["wind_source"], rdict["fuel_set"], rdict["moisture_level"])
+        if ck not in csr_cache:
+            csr_cache[ck], _, _, _, _ = m22.build_spread_and_csr_graph(ctx, rdict)
+        rs, cs_s = ctx["shape"]
+        ir = ign_f.loc[rdict["point_id"]]
+        t_arr = dijkstra(csgraph=csr_cache[ck], directed=True, indices=[int(ir["row"]) * cs_s + int(ir["col"])], min_only=True).reshape((rs, cs_s)) / 1.5
+        vmap_k = {}
+        for u, v, _, _, _, _, ig, bufs in ctx["egress_pix"][rdict["fuel_set"]]:
+            if not ig:
+                continue
+            v30, _ = m22._min_arrival_horizon(t_arr, bufs[30.0], 720.0)
+            if math.isfinite(v30):
+                vmap_k[(int(u), int(v))] = min(vmap_k.get((int(u), int(v)), 1e18), v30)
+        vmap_bi = dict(vmap_k)
+        for (u, v), vt in list(vmap_k.items()):
+            if D_cur.has_edge(v, u):
+                vmap_bi[(v, u)] = min(vmap_bi.get((v, u), 1e18), vt)
+        cl_t0 = {uv for uv, vt in vmap_bi.items() if vt <= 45.0 and D_cur.has_edge(uv[0], uv[1])}
+        Dr = D_rev_cur.copy()
+        for u, v in cl_t0:
+            if Dr.has_edge(v, u):
+                Dr.remove_edge(v, u)
+        _, paths_t0 = nx.multi_source_dijkstra(Dr, sinks_cur, weight="travel_time_s")
+        e2c = {}
+        for (u, v), vt in vmap_k.items():
+            for a, b in [(u, v), (v, u)]:
+                for eid in uv_to_eids.get((a, b), []):
+                    e2c[eid] = min(e2c.get(eid, 1e18), vt * 60.0)
+
+        mah_df = hdf_cur[hdf_cur["mahalle"] == mah].copy().reset_index(drop=True)
+        alloc = allocate_vehicles(mah_df["pop_area_bina"].values, 2.5, np.random.default_rng(48))
+        rou_xml = SUMO_DIR / f"sr2_{rid}.rou.xml"
+        veh_xml = SUMO_DIR / f"sr2_{rid}_veh.xml"
+        r_root = ET.Element("routes")
+        ET.SubElement(r_root, "vType", id="car", accel="2.6", decel="4.5", length="4.5", minGap="2.5", maxSpeed="35.0")
+        veh_fe = {}
+        vid = 0
+        watch_eids_set = set()
+        t0_s = 2700.0
+        for sr, nv in zip(mah_df.itertuples(index=False), alloc):
+            if nv <= 0:
+                continue
+            sn = int(sr.snap_node)
+            pb0 = bp_cur.get(sn)
+            p0 = paths_t0.get(sn)
+            ec = uv_to_eid.get((p0[-1], p0[-2])) if (p0 and len(p0) > 1) else (uv_to_eid.get((pb0[-1], pb0[-2])) if (pb0 and len(pb0) > 1) else None)
+            if (p0 is None) or (ec is not None and e2c.get(ec, 1e18) <= t0_s) or len(p0) <= 1:
+                continue
+            eids = [uv_to_eid[(a, b)] for a, b in zip(reversed(p0[1:]), reversed(p0[:-1])) if (a, b) in uv_to_eid]
+            if not eids:
+                continue
+            watch_eids_set.update(eids)
+            for _ in range(int(nv)):
+                vid += 1
+                vn = f"v_{vid}"
+                veh_fe[vn] = eids[0]
+                veh = ET.SubElement(r_root, "vehicle", id=vn, type="car", depart=f"{t0_s:.1f}", departLane="best")
+                ET.SubElement(veh, "route", edges=" ".join(eids))
+        ET.ElementTree(r_root).write(rou_xml, encoding="utf-8", xml_declaration=True)
+
+        cs = sorted([(tc, eid) for eid, tc in e2c.items()], key=lambda x: x[0])
+        cp, cl = 0, set()
+        arr_t = {}
+        edge_halt_hist: dict[str, list[int]] = {}
+        traci.start([
+            str(SUMO_EXE), "-n", str(net_xml), "-r", str(rou_xml),
+            "--begin", "2700", "--step-length", "5.0",
+            "--device.rerouting.probability", "1.0", "--device.rerouting.period", "15",
+            "--vehroute-output", str(veh_xml), "--seed", "48",
+            "--ignore-route-errors", "true", "--time-to-teleport", "-1",
+            "--no-warnings", "true", "--no-step-log", "true",
+        ], port=34150)
+        while cp < len(cs) and cs[cp][0] <= t0_s:
+            traci.edge.setDisallowed(cs[cp][1], ["passenger"])
+            cl.add(cs[cp][1])
+            cp += 1
+        try:
+            while traci.simulation.getMinExpectedNumber() > 0:
+                tc = traci.simulation.getTime()
+                if tc > t0_s + 7200.0:
+                    break
+                while cp < len(cs) and cs[cp][0] <= tc:
+                    eid = cs[cp][1]
+                    if eid not in cl:
+                        for cv in traci.edge.getLastStepVehicleIDs(eid):
+                            traci.vehicle.remove(cv)
+                        traci.edge.setDisallowed(eid, ["passenger"])
+                        cl.add(eid)
+                    cp += 1
+                traci.simulationStep()
+                tn = traci.simulation.getTime()
+                for av in traci.simulation.getArrivedIDList():
+                    arr_t[av] = tn / 60.0
+                if rid in maks_4:
+                    for eid in watch_eids_set:
+                        edge_halt_hist.setdefault(eid, []).append(traci.edge.getLastStepHaltingNumber(eid))
+                if not traci.vehicle.getIDList() and traci.simulation.getMinExpectedNumber() == 0:
+                    break
+        finally:
+            traci.close()
+
+        kal_routes = {}
+        for el in ET.parse(veh_xml).getroot().findall("vehicle"):
+            rt = el.find("route")
+            if rt is not None:
+                kal_routes[el.attrib["id"]] = rt.attrib.get("edges", "").split()
+        rou_xml.unlink(missing_ok=True)
+        veh_xml.unlink(missing_ok=True)
+
+        if rid in maks_4:
+            by_sink_node: dict[int, dict] = {}
+            for vn, t_cikis in arr_t.items():
+                ed = kal_routes.get(vn, [])
+                if not ed:
+                    continue
+                last_e = ed[-1]
+                sink_n = eid_to_uv[last_e][1]
+                d = by_sink_node.setdefault(sink_n, {"cnt": 0, "edges": set(), "last_t": 0.0})
+                d["cnt"] += 1
+                d["edges"].add(last_e)
+                if t_cikis > d["last_t"]:
+                    d["last_t"] = t_cikis
+            for sn_out, d in sorted(by_sink_node.items(), key=lambda x: -x[1]["cnt"]):
+                max_len = max((len(edge_halt_hist.get(e, [])) for e in d["edges"]), default=1)
+                hs = [sum(edge_halt_hist.get(e, [0])[i] for e in d["edges"] if i < len(edge_halt_hist.get(e, []))) for i in range(max_len)]
+                funnel_rows.append({
+                    "mahalle": mah, "run_id": rid, "cikis_dugumu": sn_out,
+                    "arac_sayisi": d["cnt"], "ort_kuyruk_arac": round(float(np.mean(hs)), 2),
+                    "maks_kuyruk_arac": int(max(hs)) if hs else 0, "son_arac_cikis_dk": round(d["last_t"], 2),
+                })
+
+        if rid not in zk_rids:
+            continue
+
+        pairs = sorted({(veh_fe[vn], kal_routes[vn][-1]) for vn in arr_t if vn in kal_routes and kal_routes[vn]})
+        kal_info[rid] = (mah, rep_tip, arr_t, veh_fe, kal_routes)
+        base_d = {}
+        base_r = {}
+        for bi in range(0, len(pairs), 8):
+            ch = pairs[bi : bi + 8]
+            erou = SUMO_DIR / f"sr2b_{rid}_{bi}.rou.xml"
+            etrp = SUMO_DIR / f"sr2b_{rid}_{bi}_t.xml"
+            eveh = SUMO_DIR / f"sr2b_{rid}_{bi}_v.xml"
+            r0 = ET.Element("routes")
+            ET.SubElement(r0, "vType", id="car", accel="2.6", decel="4.5", length="4.5", minGap="2.5", maxSpeed="35.0")
+            imap = {}
+            for k, (fe, le) in enumerate(ch):
+                imap[f"p_{k}"] = (fe, le)
+                ET.SubElement(r0, "trip", id=f"p_{k}", type="car", depart=str(k * 1200), departLane="best", **{"from": fe, "to": le})
+            ET.ElementTree(r0).write(erou, encoding="utf-8", xml_declaration=True)
+            subprocess.run([
+                str(SUMO_EXE), "-n", str(net_xml), "-r", str(erou),
+                "--step-length", "5.0", "--tripinfo-output", str(etrp), "--vehroute-output", str(eveh),
+                "--ignore-route-errors", "true", "--no-warnings", "true", "--no-step-log", "true",
+            ], capture_output=True, check=True)
+            for el in ET.parse(etrp).getroot().findall("tripinfo"):
+                base_d[imap[el.attrib["id"]]] = float(el.attrib["duration"]) / 60.0
+            for el in ET.parse(eveh).getroot().findall("vehicle"):
+                rt = el.find("route")
+                if rt is not None:
+                    base_r[imap[el.attrib["id"]]] = rt.attrib.get("edges", "").split()
+            erou.unlink(missing_ok=True)
+            etrp.unlink(missing_ok=True)
+            eveh.unlink(missing_ok=True)
+        base_all[rid] = (base_d, base_r)
+
+        for idx_p, (fe, le) in enumerate(pairs):
+            kap_tasks.append((rid, str(net_xml), fe, le, cs, idx_p))
+
+    print(f"Kapanisli tek-arac ciftleri={len(kap_tasks)} (6 paralel isci)...", flush=True)
+    kap_d_all: dict[str, dict[tuple[str, str], float]] = {}
+    kap_r_all: dict[str, dict[tuple[str, str], list[str]]] = {}
+    with concurrent.futures.ProcessPoolExecutor(max_workers=6) as ex:
+        for i, (rid, pair_uv, dur_k, rt_list) in enumerate(ex.map(worker_kap_pair, kap_tasks), start=1):
+            if math.isfinite(dur_k) and rt_list:
+                kap_d_all.setdefault(rid, {})[pair_uv] = dur_k
+                kap_r_all.setdefault(rid, {})[pair_uv] = rt_list
+            if i % 200 == 0:
+                print(f"  Ilerleme: {i}/{len(kap_tasks)} ({time.perf_counter() - t_start:.1f} sn)", flush=True)
+
+    same_route_rows = []
+    fig4_box = {}
+    for rid in zk_rids:
+        mah, rep_tip, arr_t, veh_fe, kal_routes = kal_info[rid]
+        base_d, base_r = base_all[rid]
+        kap_d = kap_d_all.get(rid, {})
+        kap_r = kap_r_all.get(rid, {})
+        a_vals, b_vals, c_vals, tot_vals = [], [], [], []
+        n_elenen = 0
+        for vn, t_cik in arr_t.items():
+            fe = veh_fe[vn]
+            rk = kal_routes.get(vn, [])
+            if not rk:
+                continue
+            le = rk[-1]
+            if (fe, le) in kap_r and rk == kap_r[(fe, le)] and (fe, le) in base_d:
+                t_tab = base_d[(fe, le)]
+                t_kap = kap_d[(fe, le)]
+                dur_kal = t_cik - 45.0
+                a_vals.append(t_tab)
+                b_vals.append(t_kap - t_tab)
+                c_vals.append(dur_kal - t_kap)
+                tot_vals.append(dur_kal - t_tab)
+            else:
+                n_elenen += 1
+            if rid == "F132" and vn == "v_13":
+                print(f"\n=== 3) ZAFER F132 v_13 (seed=48) ÜÇ KOŞUDA HEDEF KENAR VE ROTA ===")
+                print(f"  Taban ({len(base_r.get((fe,le), []))} kenar, hedef={le}): {base_r.get((fe,le), [])}")
+                print(f"  Kapanisli bos ({len(kap_r.get((fe,le), []))} kenar, hedef={kap_r.get((fe,le), ['?'])[-1]}): {kap_r.get((fe,le), [])}")
+                print(f"  Kalabalik ({len(rk)} kenar, hedef={le}): {rk}")
+
+        if rid in ("F132", "F360"):
+            fig4_box[f"{mah}\n({rid})"] = tot_vals
+        same_route_rows.append({
+            "mahalle": mah, "temsilci_tip": rep_tip, "run_id": rid,
+            "toplam_cikan": len(arr_t), "ayni_rota_arac": len(a_vals), "elenen_arac": n_elenen,
+            "taban_p50": np.median(a_vals), "taban_p90": np.percentile(a_vals, 90), "taban_maks": np.max(a_vals),
+            "uzama_p50": np.median(b_vals), "uzama_p90": np.percentile(b_vals, 90), "uzama_maks": np.max(b_vals),
+            "kuyruk_yeniden_yonlenme_p50": np.median(c_vals), "kuyruk_yeniden_yonlenme_p90": np.percentile(c_vals, 90), "kuyruk_yeniden_yonlenme_maks": np.max(c_vals),
+        })
+
+    df_sr = pd.DataFrame(same_route_rows)
+    df_sr.to_csv(TAB_DIR / "sumo_gecikme_ayni_rota_zafer_kaynaklar.csv", index=False)
+    df_fn = pd.DataFrame(funnel_rows)
+    df_fn.to_csv(TAB_DIR / "sumo_cikis_huniler_tablosu.csv", index=False)
+    print("\n=== 3) AYNI ROTALI GECİKME (ZAFER & KAYNAKLAR, seed=48) ===")
+    print(df_sr.round(2).to_string(index=False))
+    print("\n=== 4) ÇIKIŞ HUNİLER TABLOSU (4 MAKS TEMSİLCİ, seed=48) ===")
+    print(df_fn.to_string(index=False))
+
+    # Şekil 3 yeniden çizim (düzeltilmiş 10 tohum tablosundan)
+    mah_order = ["Yakaköy", "Zafer", "Kaynaklar", "Yıldızlar"]
+    rep_order = ["medyan", "P90", "maks"]
+    t0_vals = sorted(df_can_all["t0_min"].unique())
+    fig, axes = plt.subplots(2, len(t0_vals), figsize=(15, 9), dpi=200, sharex=True)
+    x = np.arange(len(mah_order))
+    w = 0.25
+    for c_idx, t0 in enumerate(t0_vals):
+        sub_t = df_can_all[df_can_all["t0_min"] == t0]
+        ax_top, ax_bot = axes[0, c_idx], axes[1, c_idx]
+        for r_idx, rep in enumerate(rep_order):
+            pos = x + (r_idx - 1) * w
+            a_m, b_m, c_m, ab_m, ab_lo, ab_hi, tot_lo, tot_hi = [], [], [], [], [], [], [], []
+            for mah in mah_order:
+                g = sub_t[(sub_t["mahalle"] == mah) & (sub_t["temsilci_tip"] == rep)]
+                a_m.append(float(g["A_toplam"].median()))
+                b_m.append(float(g["B"].median()))
+                c_m.append(float(g["C_sinif"].median()))
+                ab_s = g["A_toplam"] + g["B"]
+                tot_lo.append(max(0.0, float(ab_s.median() - ab_s.min())))
+                tot_hi.append(max(0.0, float(ab_s.max() - ab_s.median())))
+                m_ab = float(g["AB_nufus_pct"].median())
+                ab_m.append(m_ab)
+                ab_lo.append(max(0.0, m_ab - float(g["AB_nufus_pct"].min())))
+                ab_hi.append(max(0.0, float(g["AB_nufus_pct"].max() - m_ab)))
+            a_m, b_m, c_m = np.array(a_m), np.array(b_m), np.array(c_m)
+            ax_top.bar(pos, a_m, w, color="#222222", edgecolor="white", lw=0.4, label="A (başlangıç/sıra)" if (c_idx == 0 and r_idx == 0) else None)
+            ax_top.bar(pos, b_m, w, bottom=a_m, color="#9467bd", edgecolor="white", lw=0.4, label="B (yolda yakalandı)" if (c_idx == 0 and r_idx == 0) else None)
+            ax_top.bar(pos, c_m, w, bottom=a_m + b_m, color="#2ca02c", edgecolor="white", lw=0.4, alpha=0.85, label="C (çıktı)" if (c_idx == 0 and r_idx == 0) else None)
+            ax_top.errorbar(pos, a_m + b_m, yerr=[tot_lo, tot_hi], fmt="none", ecolor="#d62728", elinewidth=1.3, capsize=2.5, zorder=5, label="A+B tohum min–maks" if (c_idx == 0 and r_idx == 0) else None)
+            rep_cols = {"medyan": "#6baed6", "P90": "#fd8d3c", "maks": "#de2d26"}
+            ax_bot.bar(pos, ab_m, w, color=rep_cols[rep], edgecolor="white", lw=0.4, label=f"{rep} temsilci" if c_idx == 0 else None)
+            ax_bot.errorbar(pos, ab_m, yerr=[ab_lo, ab_hi], fmt="none", ecolor="#111111", elinewidth=1.1, capsize=2.5, zorder=5)
+        ax_top.set_title(f"t0 = {int(t0)} dk", fontsize=11, fontweight="bold")
+        ax_top.grid(axis="y", alpha=0.3)
+        ax_bot.grid(axis="y", alpha=0.3)
+        ax_bot.set_xticks(x)
+        ax_bot.set_xticklabels(mah_order, fontsize=9.5)
+        if c_idx == 0:
+            ax_top.set_ylabel("Araç Sayısı (Medyan, 10 Tohum)", fontsize=10)
+            ax_bot.set_ylabel("AB Nüfus % (0-araçlı binalar dahil)", fontsize=10)
+    axes[0, 0].legend(loc="upper right", fontsize=8)
+    axes[1, 0].legend(loc="upper left", fontsize=8.5)
+    fig.suptitle("Mahalle × Senaryo (Tek Tanım Tablosu): A/B/C Araç Dağılımı ve AB Nüfus % (10 Tohum Min–Maks)", fontsize=12.5, fontweight="bold", y=0.98)
+    plt.tight_layout(rect=[0, 0, 1, 0.95])
+    fig.savefig(FIG_DIR / "fig3_sumo_mahalle_senaryo_abc.png", dpi=200)
+    plt.close(fig)
+
+    # Şekil 4 yeniden çizim (yalnızca Zafer & Kaynaklar, yığma P90 yok)
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.5, 5.5), dpi=200)
+    labels = list(fig4_box.keys())
+    bp = ax1.boxplot([fig4_box[k] for k in labels], tick_labels=labels, patch_artist=True, showfliers=True, flierprops={"marker": ".", "markersize": 4, "alpha": 0.45})
+    for patch, col in zip(bp["boxes"], ["#e6550d", "#3182bd"]):
+        patch.set_facecolor(col)
+        patch.set_alpha(0.75)
+    ax1.axhline(0, color="#555555", ls="--", lw=0.9)
+    ax1.set_ylabel("Toplam Gecikme: Kalabalık − Serbest Akış (dk)", fontsize=10)
+    ax1.set_title("Zafer ve Kaynaklar Maks: Aynı Rotalı Toplam Gecikme\n(Not: Yakaköy ve Yıldızlar karşılaştırılamaz — çıkarıldı)", fontsize=10.5, fontweight="bold")
+    ax1.grid(axis="y", alpha=0.3)
+
+    x_lbls = [f"{r.mahalle}\n({r.temsilci_tip}, {r.run_id})" for r in df_sr.itertuples(index=False)]
+    x4 = np.arange(len(x_lbls))
+    a_p = df_sr["taban_p50"].values
+    b_p = df_sr["uzama_p50"].values
+    c_p = df_sr["kuyruk_yeniden_yonlenme_p50"].values
+    ax2.bar(x4, a_p, 0.5, color="#4daf4a", label="(a) Taban serbest akış")
+    ax2.bar(x4, b_p, 0.5, bottom=a_p, color="#ff7f00", label="(b) Yangın yol uzaması")
+    ax2.bar(x4, c_p, 0.5, bottom=a_p + b_p, color="#e41a1c", label="(c) Kuyruk ve kalabalık kaynaklı yeniden yönlenme")
+    ax2.set_xticks(x4)
+    ax2.set_xticklabels(x_lbls, fontsize=8.5)
+    ax2.set_ylabel("Medyan (P50) Süre / Gecikme Bileşeni (dk)", fontsize=10)
+    ax2.set_title("Zafer ve Kaynaklar: 3 Parçalı Gecikme Ayrıştırması (P50)\n(Aynı rotalı araçlar, t0=45 dk, tohum=48)", fontsize=10.5, fontweight="bold")
+    ax2.legend(loc="upper right", fontsize=8)
+    ax2.grid(axis="y", alpha=0.3)
+    plt.tight_layout()
+    fig.savefig(FIG_DIR / "fig4_sumo_gecikme_kutu_ve_3parca.png", dpi=200)
+    plt.close(fig)
+
+    # Şekil 2 yeniden çizim
+    sub2 = pd.read_csv(TAB_DIR / "sumo_darbogaz_top15_kenar.csv")
+    kk_b = hdf_buca[hdf_buca["mahalle"] == "Kaynaklar"]
+    node_xy_b = {int(r.osmid): (float(r.geometry.x), float(r.geometry.y)) for r in nodes_buca.itertuples(index=False)}
+    kk_xys = np.array([node_xy_b[int(sn)] for sn in kk_b["snap_node"] if int(sn) in node_xy_b])
+    xmin, xmax = float(kk_xys[:, 0].min()) - 1200.0, float(kk_xys[:, 0].max()) + 1200.0
+    ymin, ymax = float(kk_xys[:, 1].min()) - 1200.0, float(kk_xys[:, 1].max()) + 1200.0
+
+    fig, ax = plt.subplots(figsize=(10.5, 9), dpi=200)
+    edges_buca.cx[xmin:xmax, ymin:ymax].plot(ax=ax, color="#b8b8b8", lw=0.8, zorder=1)
+    uv_to_sira = {eid_to_uv_b[r.eid]: (r.sira, r.maks_arac_medyan) for r in sub2.itertuples(index=False) if r.eid in eid_to_uv_b}
+    top_rows = [(sira, er.geometry, ma) for er in edges_buca.itertuples(index=False) if (int(er.u), int(er.v)) in uv_to_sira for sira, ma in [uv_to_sira[(int(er.u), int(er.v))]]]
+    top_gdf = gpd.GeoDataFrame(top_rows, columns=["sira", "geometry", "ma"], crs=edges_buca.crs).sort_values("sira")
+    norm = colors.Normalize(vmin=float(top_gdf["ma"].min()), vmax=float(top_gdf["ma"].max()))
+    cmap = plt.colormaps["YlOrRd"]
+    top_gdf.plot(ax=ax, column="ma", cmap=cmap, norm=norm, lw=3.6, legend=True, legend_kwds={"label": "Maksimum Araç Sayısı (10 Tohum Medyanı)", "shrink": 0.75}, zorder=3)
+
+    placed = []
+    for r in top_gdf.itertuples(index=False):
+        cx, cy = r.geometry.centroid.x, r.geometry.centroid.y
+        lx, ly = cx, cy
+        for dx, dy in [(0, 0), (90, 90), (-90, 90), (90, -90), (-90, -90), (160, 0), (-160, 0), (0, 160), (0, -160), (140, 140), (-140, -140)]:
+            cand_x, cand_y = cx + dx, cy + dy
+            if all((cand_x - px) ** 2 + (cand_y - py) ** 2 > 115 ** 2 for px, py in placed):
+                lx, ly = cand_x, cand_y
+                break
+        placed.append((lx, ly))
+        rgba = cmap(norm(r.ma))
+        txt_col = "white" if norm(r.ma) > 0.55 else "#111111"
+        if (lx, ly) != (cx, cy):
+            ax.plot([cx, lx], [cy, ly], color="#333333", lw=0.7, zorder=4)
+        ax.text(lx, ly, str(r.sira), fontsize=8.5, fontweight="bold", color=txt_col,
+                bbox=dict(boxstyle="circle,pad=0.24", fc=rgba, ec="#222222", lw=0.7), ha="center", va="center", zorder=6)
+
+    ax.set_xlim(xmin, xmax)
+    ax.set_ylim(ymin, ymax)
+    ax.set_aspect("equal")
+    ax.set_xticks([])
+    ax.set_yticks([])
+    ax.set_title("Kaynaklar Darboğaz Haritası: En Yüksek Araç/Kuyruk Yüküne Sahip İlk 15 Kenar\n(Renk skalası maks. araç sayısına göre, çakışmasız etiketler)", fontsize=11.5, fontweight="bold")
+    plt.tight_layout()
+    fig.savefig(FIG_DIR / "fig2_sumo_darbogaz_top15_harita.png", dpi=200)
+    plt.close(fig)
+
+    print(f"\nTOPLAM SÜRE: {time.perf_counter() - t_start:.2f} sn")
+
+
+if __name__ == "__main__":
+    main()

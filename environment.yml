@@ -1,0 +1,23 @@
+name: wui-izmir
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - osmnx
+  - geopandas
+  - shapely
+  - pyproj
+  - networkx
+  - rasterio
+  - rioxarray
+  - numpy
+  - pandas
+  - scipy
+  - matplotlib
+  - contextily
+  - pyyaml
+  - requests
+  - tqdm
+  - h3-py
+  - jupyterlab
+  - pip
