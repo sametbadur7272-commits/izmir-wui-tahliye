@@ -1,15 +1,52 @@
-﻿# İzmir WUI Tahliye
+# İzmir orman kenarı mahallelerinde yangın tahliyesi
 
-İzmir'de orman-kent arayüzünde (WUI) orman yangını sırasında tahliye analizi. Yol ağı topolojisi ve kırılganlık, Rothermel/MTT yangın yayılımı, ERA5 hava verisi ve SUMO tahliye simülasyonu.
+Orman yangınında yol kapanırsa kim çıkamaz? Yol ağı, yangın yayılımı (Rothermel/MTT), hava verisi (ERA5) ve araçla tahliye (SUMO) aynı çalışmada.
 
-**Durum:** çalışma devam ediyor, sonuçlar nihai değil. Pilot alan Buca (Zafer, Yıldızlar, Kaynaklar), karşılaştırma alanı Bornova Yakaköy. Dijital ikiz planlanan sonraki adımdır.
+- **Dijital ikiz (canlı):** https://sametbadur.vercel.app/dijital-ikiz/
+- **Proje sayfası:** https://sametbadur.vercel.app/projeler/yangin-tahliye/
+- **Ana çıktı:** [Buca Yıldızlar için iki pafta](paftalar/) (açıklama ve harita)
 
-- scripts/: numaralı analiz adımları (un_all.py ile başlangıç)
-- src/: Rothermel, MTT, WAF modülleri
-- 	ests/: birim testleri
-- docs/: veri günlüğü, sınırlılıklar, rapor
-- Kurulum: environment.yml veya equirements.lock.txt
+**Durum:** Taslak. Sırada saha kontrolü ve kurum görüşmeleri var. Çalışılan yerler: Buca (Yıldızlar, Kaynaklar, Zafer) ve karşılaştırma için Bornova Yakaköy.
 
-Veriler (OSM, ERA5, FIRMS, Sentinel-2) kendi lisanslarına tabidir ve depoya dahil değildir.
+## Öne çıkan bulgular
 
-Lisans: MIT (kod).
+- Yıldızlar'da 873 kişinin tahminen 540–670'i arabayla yalnızca tek yoldan çıkabiliyor.
+- 256 kısa yol bağlantısı denendi; 26 m ve 78 m'lik iki yer öncelikli önerildi.
+- Kaynaklar'daki en kötü denemede 45. dakikada çıkılınca 756 aracın 98'i çıkamıyor, 15. dakikada çıkılınca hepsi çıkıyor.
+
+## İçerik
+
+| Klasör | Ne var |
+|---|---|
+| `dijital_ikiz/` | Dört mahallenin tarayıcıda çalışan 3B yangın ve tahliye simülasyonu |
+| `paftalar/` | Yıldızlar açıklama ve harita paftası (PDF ve görsel) |
+| `scripts/` | Numaralı analiz adımları |
+| `src/` | Rothermel, MTT ve rüzgâr azaltma modülleri |
+| `tests/` | 20 birim testi |
+| `docs/` | Veri günlüğü, sınırlılıklar, rapor |
+
+## Çalıştırma
+
+```bash
+# Dijital ikiz
+cd dijital_ikiz && python -m http.server 8000   # tarayıcıda http://localhost:8000
+
+# Testler
+pip install numpy scipy numba pytest
+python -m pytest -q tests
+```
+
+Bütün analiz ortamı için `environment.yml` ya da `requirements.lock.txt` kullanılır. Ham veriler (OSM, ERA5, FIRMS, Sentinel-2) kendi lisanslarına tabi olduğu için depoda yok; hangi verinin nereden alındığı `docs/DATA_LOG.md` dosyasında yazılı.
+
+## Sınırlılıklar
+
+- Modeli 2025 Buca ve Menderes–Seferihisar yangınlarıyla sınadım: yanan alanın biçimi kısmen tuttu, **zamanlama doğrulanamadı**.
+- Sahada kontrol edilmedi. Resmî tahliye planı değildir, acil durumda kullanılamaz.
+- Yol genişliği, şerit ve hız bilgisi OSM'de eksik olan yerlerde varsayıma dayanır.
+- Paftalardaki iki yol önerisi ve ikizin sahne verisi sonraki aşamada üretildi; bu aşamanın hazırlık betikleri henüz depoda değil.
+
+## Kaynaklar ve lisans
+
+Kod: MIT. Yol ve bina: © OpenStreetMap katkıcıları (ODbL). Arazi örtüsü: ESA WorldCover (CC BY 4.0). Yükselti: Copernicus DEM. İkizde three.js (MIT) kullanılır. Kod yapay zekâ desteğiyle yazıldı.
+
+**In English:** Which homes in İzmir's forest-edge neighbourhoods cannot get out by car if a road closes in a wildfire? Road network, fire spread, weather and evacuation simulation, with a 3D digital twin. Draft; timing not validated.
