@@ -20,9 +20,10 @@ Orman yangınında yol kapanırsa kim çıkamaz? Yol ağı, yangın yayılımı 
 |---|---|
 | `dijital_ikiz/` | Dört mahallenin tarayıcıda çalışan 3B yangın ve tahliye simülasyonu |
 | `paftalar/` | Yıldızlar açıklama ve harita paftası (PDF ve görsel) |
-| `scripts/` | Numaralı analiz adımları |
+| `scripts/` | Numaralı analiz adımları (01–59). `57`: karar paketi, `58b` ve `58i`: simülasyon paketleri, `59`: pafta bulgusunun kontrolü |
+| `karar_paketi/` | Mahalle özeti, uyarı süresi eşikleri, darboğaz yollar (CSV ve GeoJSON) |
 | `src/` | Rothermel, MTT ve rüzgâr azaltma modülleri |
-| `tests/` | 20 birim testi |
+| `tests/` | 22 birim testi |
 | `docs/` | Veri günlüğü, sınırlılıklar, rapor |
 
 ## Çalıştırma
@@ -43,7 +44,7 @@ Bütün analiz ortamı için `environment.yml` ya da `requirements.lock.txt` kul
 - Modeli 2025 Buca ve Menderes–Seferihisar yangınlarıyla sınadım: yanan alanın biçimi kısmen tuttu, **zamanlama doğrulanamadı**.
 - Sahada kontrol edilmedi. Resmî tahliye planı değildir, acil durumda kullanılamaz.
 - Yol genişliği, şerit ve hız bilgisi OSM'de eksik olan yerlerde varsayıma dayanır.
-- Paftalardaki iki yol önerisi ve ikizin sahne verisi sonraki aşamada üretildi; bu aşamanın hazırlık betikleri henüz depoda değil.
+- İki paftayı çizen ve 256 kısa yol bağlantısını sıralayan özgün betikler elde yok. Ana bulguyu `scripts/59_yildizlar_tek_yol_kontrolu.py` ham yol verisinden yeniden hesaplar: Yıldızlar'da tek yola bağlı pay %76–80 (paftada %77), Kaynaklar %22–23 (%21), Yakaköy %37–39 (%38), Zafer %9–17 (%17). Aralık, nüfusun binalara nasıl dağıtıldığından gelir. Kısa yol sıralaması yeniden hesaplanmadı.
 
 ## Kaynaklar ve lisans
 

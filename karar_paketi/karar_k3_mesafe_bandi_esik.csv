@@ -1,0 +1,73 @@
+mahalle,k,ruzgar,mesafe_bandi,n_toplam_rastgele,n_tehdit,esik_ab_5pct,ga90_dk
+Yakaköy,1.5,ERA5_P95,0-500 m,184,65,85,[65–90]
+Yakaköy,1.5,ERA5_P95,500-1500 m,187,14,yetersiz örnek,—
+Yakaköy,1.5,ERA5_P95,1500-3000 m,108,5,yetersiz örnek,—
+Yakaköy,3.0,ERA5_P95,0-500 m,184,111,50,[40–70]
+Yakaköy,3.0,ERA5_P95,500-1500 m,187,42,≥90 (sağdan sansürlü),[90–90]
+Yakaköy,3.0,ERA5_P95,1500-3000 m,108,7,yetersiz örnek,—
+Yakaköy,4.5,ERA5_P95,0-500 m,184,138,35,[25–45]
+Yakaköy,4.5,ERA5_P95,500-1500 m,187,68,≥90 (sağdan sansürlü),[90–90]
+Yakaköy,4.5,ERA5_P95,1500-3000 m,108,11,yetersiz örnek,—
+Yakaköy,1.5,LTBJ_P95,0-500 m,184,90,50,[30–65]
+Yakaköy,1.5,LTBJ_P95,500-1500 m,187,46,≥90 (sağdan sansürlü),[90–90]
+Yakaköy,1.5,LTBJ_P95,1500-3000 m,108,6,yetersiz örnek,—
+Yakaköy,3.0,LTBJ_P95,0-500 m,184,139,25,[15–35]
+Yakaköy,3.0,LTBJ_P95,500-1500 m,187,83,70,[70–85]
+Yakaköy,3.0,LTBJ_P95,1500-3000 m,108,10,yetersiz örnek,—
+Yakaköy,4.5,LTBJ_P95,0-500 m,184,146,10,[5–25]
+Yakaköy,4.5,LTBJ_P95,500-1500 m,187,108,45,[45–55]
+Yakaköy,4.5,LTBJ_P95,1500-3000 m,108,15,yetersiz örnek,—
+Zafer,1.5,ERA5_P95,0-500 m,160,34,≥90 (sağdan sansürlü),[90–90]
+Zafer,1.5,ERA5_P95,500-1500 m,137,1,yetersiz örnek,—
+Zafer,1.5,ERA5_P95,1500-3000 m,165,0,yetersiz örnek,—
+Zafer,3.0,ERA5_P95,0-500 m,160,45,≥90 (sağdan sansürlü),[90–90]
+Zafer,3.0,ERA5_P95,500-1500 m,137,1,yetersiz örnek,—
+Zafer,3.0,ERA5_P95,1500-3000 m,165,0,yetersiz örnek,—
+Zafer,4.5,ERA5_P95,0-500 m,160,54,≥90 (sağdan sansürlü),[75–90]
+Zafer,4.5,ERA5_P95,500-1500 m,137,0,yetersiz örnek,—
+Zafer,4.5,ERA5_P95,1500-3000 m,165,0,yetersiz örnek,—
+Zafer,1.5,LTBJ_P95,0-500 m,160,36,≥90 (sağdan sansürlü),[90–90]
+Zafer,1.5,LTBJ_P95,500-1500 m,137,0,yetersiz örnek,—
+Zafer,1.5,LTBJ_P95,1500-3000 m,165,0,yetersiz örnek,—
+Zafer,3.0,LTBJ_P95,0-500 m,160,43,≥90 (sağdan sansürlü),[90–90]
+Zafer,3.0,LTBJ_P95,500-1500 m,137,0,yetersiz örnek,—
+Zafer,3.0,LTBJ_P95,1500-3000 m,165,0,yetersiz örnek,—
+Zafer,4.5,LTBJ_P95,0-500 m,160,45,≥90 (sağdan sansürlü),[90–90]
+Zafer,4.5,LTBJ_P95,500-1500 m,137,1,yetersiz örnek,—
+Zafer,4.5,LTBJ_P95,1500-3000 m,165,0,yetersiz örnek,—
+Kaynaklar,1.5,ERA5_P95,0-500 m,103,25,yetersiz örnek,—
+Kaynaklar,1.5,ERA5_P95,500-1500 m,193,4,yetersiz örnek,—
+Kaynaklar,1.5,ERA5_P95,1500-3000 m,167,14,yetersiz örnek,—
+Kaynaklar,3.0,ERA5_P95,0-500 m,103,37,25,[25–45]
+Kaynaklar,3.0,ERA5_P95,500-1500 m,193,21,yetersiz örnek,—
+Kaynaklar,3.0,ERA5_P95,1500-3000 m,167,20,yetersiz örnek,—
+Kaynaklar,4.5,ERA5_P95,0-500 m,103,42,10,[10–25]
+Kaynaklar,4.5,ERA5_P95,500-1500 m,193,44,45,[45–50]
+Kaynaklar,4.5,ERA5_P95,1500-3000 m,167,31,≥90 (sağdan sansürlü),[70–90]
+Kaynaklar,1.5,LTBJ_P95,0-500 m,103,28,yetersiz örnek,—
+Kaynaklar,1.5,LTBJ_P95,500-1500 m,193,16,yetersiz örnek,—
+Kaynaklar,1.5,LTBJ_P95,1500-3000 m,167,17,yetersiz örnek,—
+Kaynaklar,3.0,LTBJ_P95,0-500 m,103,37,15,[10–25]
+Kaynaklar,3.0,LTBJ_P95,500-1500 m,193,53,35,[30–50]
+Kaynaklar,3.0,LTBJ_P95,1500-3000 m,167,24,yetersiz örnek,—
+Kaynaklar,4.5,LTBJ_P95,0-500 m,103,51,10,[5–15]
+Kaynaklar,4.5,LTBJ_P95,500-1500 m,193,81,30,[20–35]
+Kaynaklar,4.5,LTBJ_P95,1500-3000 m,167,56,≥90 (sağdan sansürlü),[85–90]
+Yıldızlar,1.5,ERA5_P95,0-500 m,158,10,yetersiz örnek,—
+Yıldızlar,1.5,ERA5_P95,500-1500 m,191,18,yetersiz örnek,—
+Yıldızlar,1.5,ERA5_P95,1500-3000 m,136,0,yetersiz örnek,—
+Yıldızlar,3.0,ERA5_P95,0-500 m,158,52,60,[50–75]
+Yıldızlar,3.0,ERA5_P95,500-1500 m,191,33,60,[25–80]
+Yıldızlar,3.0,ERA5_P95,1500-3000 m,136,0,yetersiz örnek,—
+Yıldızlar,4.5,ERA5_P95,0-500 m,158,77,45,[35–55]
+Yıldızlar,4.5,ERA5_P95,500-1500 m,191,51,45,[20–55]
+Yıldızlar,4.5,ERA5_P95,1500-3000 m,136,0,yetersiz örnek,—
+Yıldızlar,1.5,LTBJ_P95,0-500 m,158,42,55,[40–65]
+Yıldızlar,1.5,LTBJ_P95,500-1500 m,191,32,50,[20–60]
+Yıldızlar,1.5,LTBJ_P95,1500-3000 m,136,0,yetersiz örnek,—
+Yıldızlar,3.0,LTBJ_P95,0-500 m,158,84,35,[25–55]
+Yıldızlar,3.0,LTBJ_P95,500-1500 m,191,47,25,[10–35]
+Yıldızlar,3.0,LTBJ_P95,1500-3000 m,136,4,yetersiz örnek,—
+Yıldızlar,4.5,LTBJ_P95,0-500 m,158,106,30,[20–35]
+Yıldızlar,4.5,LTBJ_P95,500-1500 m,191,69,20,[15–30]
+Yıldızlar,4.5,LTBJ_P95,1500-3000 m,136,5,yetersiz örnek,—

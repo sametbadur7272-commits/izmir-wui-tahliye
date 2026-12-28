@@ -1,0 +1,25 @@
+mahalle,k,ruzgar,n_tehdit_rastgele,kosullu_esik_t0_5pct,ci90_ga_dk,yangın başlangıcından uyarıya en fazla süre (algılama dahil) [t_haz=10 dk],yangın başlangıcından uyarıya en fazla süre (algılama dahil) [t_haz=15 dk],hazirlik_kaynagi,algilama_gecikmesi_kaynagi,t45_kosullu_p90_ab_pct,sumo_fark_ab_gt0_n,sumo_fark_min_pp,sumo_fark_medyan_pp,sumo_fark_maks_pp,sumo_fark_mutlak_p90_pp
+Yakaköy,1.5,ERA5_P95,84,≥90 (sağdan sansürlü),[80–90],≥80,≥75,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,2.06,,,,,
+Yakaköy,3.0,ERA5_P95,160,70,[50–85],60,55,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,2.73,,,,,
+Yakaköy,4.5,ERA5_P95,217,50,[40–60],40,35,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,4.14,,,,,
+Yakaköy,1.5,LTBJ_P95,142,65,[55–90],55,50,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,3.38,,,,,
+Yakaköy,3.0,LTBJ_P95,232,35,[30–45],25,20,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,5.92,80.0,-0.65,0.0,1.38,1.03
+Yakaköy,4.5,LTBJ_P95,269,25,[20–30],15,10,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,9.24,,,,,
+Zafer,1.5,ERA5_P95,35,≥90 (sağdan sansürlü),[90–90],≥80,≥75,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,0.75,,,,,
+Zafer,3.0,ERA5_P95,46,≥90 (sağdan sansürlü),[90–90],≥80,≥75,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,0.8,,,,,
+Zafer,4.5,ERA5_P95,54,≥90 (sağdan sansürlü),[75–90],≥80,≥75,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,0.96,,,,,
+Zafer,1.5,LTBJ_P95,36,≥90 (sağdan sansürlü),[90–90],≥80,≥75,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,0.8,,,,,
+Zafer,3.0,LTBJ_P95,43,≥90 (sağdan sansürlü),[90–90],≥80,≥75,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,1.01,130.0,-0.07,0.0,0.0,0.0
+Zafer,4.5,LTBJ_P95,46,≥90 (sağdan sansürlü),[90–90],≥80,≥75,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,1.47,,,,,
+Kaynaklar,1.5,ERA5_P95,43,75,[55–90],65,60,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,1.71,,,,,
+Kaynaklar,3.0,ERA5_P95,80,45,[30–55],35,30,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,4.76,,,,,
+Kaynaklar,4.5,ERA5_P95,120,30,[25–40],20,15,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,9.92,,,,,
+Kaynaklar,1.5,LTBJ_P95,61,50,[35–55],40,35,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,4.73,,,,,
+Kaynaklar,3.0,LTBJ_P95,115,25,[20–30],15,10,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,11.46,90.0,0.0,0.0,2.41,1.43
+Kaynaklar,4.5,LTBJ_P95,189,20,[15–25],10,5,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,13.16,,,,,
+Yıldızlar,1.5,ERA5_P95,28,55,[30–90],45,40,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,4.01,,,,,
+Yıldızlar,3.0,ERA5_P95,85,60,[50–70],50,45,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,2.86,,,,,
+Yıldızlar,4.5,ERA5_P95,128,45,[35–55],35,30,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,3.7,,,,,
+Yıldızlar,1.5,LTBJ_P95,74,55,[40–60],45,40,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,3.27,,,,,
+Yıldızlar,3.0,LTBJ_P95,135,30,[25–40],20,15,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,10.31,91.0,-6.73,0.0,1.16,4.11
+Yıldızlar,4.5,LTBJ_P95,180,20,[15–30],10,5,"Siam ve ark. (ort. 8.3 dk, %83 <= 15 dk)",kaynak yok,19.94,,,,,
