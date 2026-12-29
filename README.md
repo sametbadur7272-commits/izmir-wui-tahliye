@@ -8,6 +8,12 @@ Orman yangınında yol kapanırsa kim çıkamaz? Yol ağı, yangın yayılımı 
 
 **Durum:** Taslak. Sırada saha kontrolü ve kurum görüşmeleri var. Çalışılan yerler: Buca (Yıldızlar, Kaynaklar, Zafer) ve karşılaştırma için Bornova Yakaköy.
 
+## İzmir geneli (28 Aralık 2026)
+
+- **Harita (canlı):** https://sametbadur.vercel.app/izmir-tek-yol/
+- 921 kırsal mahallenin 902'sinde veri yeterliydi; 610.143 yapının 141.283'ü (yaklaşık %23) tek yola bağlı çıktı. Sayılan şey kişi değil yapıdır; sahada doğrulanmadı.
+- Tarama aracı: [`tek_yol/`](tek_yol/) (Python ve PostGIS, saha formu). Haritanın dosyaları: [`izmir_harita/`](izmir_harita/).
+
 ## Öne çıkan bulgular
 
 - Yıldızlar'da 873 kişinin tahminen 540–670'i arabayla yalnızca tek yoldan çıkabiliyor.
@@ -21,6 +27,8 @@ Orman yangınında yol kapanırsa kim çıkamaz? Yol ağı, yangın yayılımı 
 | `dijital_ikiz/` | Dört mahallenin tarayıcıda çalışan 3B yangın ve tahliye simülasyonu |
 | `paftalar/` | Yıldızlar açıklama ve harita paftası (PDF ve görsel) |
 | `scripts/` | Numaralı analiz adımları (01–59). `57`: karar paketi, `58b` ve `58i`: simülasyon paketleri, `59`: pafta bulgusunun kontrolü |
+| `tek_yol/` | Tek yola bağlı yerleşim tarama aracı ve dört mahallelik örnek |
+| `izmir_harita/` | İzmir geneli tıklanabilir harita |
 | `karar_paketi/` | Mahalle özeti, uyarı süresi eşikleri, darboğaz yollar (CSV ve GeoJSON) |
 | `src/` | Rothermel, MTT ve rüzgâr azaltma modülleri |
 | `tests/` | 22 birim testi |
@@ -48,6 +56,6 @@ Bütün analiz ortamı için `environment.yml` ya da `requirements.lock.txt` kul
 
 ## Kaynaklar ve lisans
 
-Kod: MIT. Yol ve bina: © OpenStreetMap katkıcıları (ODbL). Arazi örtüsü: ESA WorldCover (CC BY 4.0). Yükselti: Copernicus DEM. İkizde three.js (MIT) kullanılır. Kod yapay zekâ desteğiyle yazıldı.
+Kod: MIT. Yol ve bina: © OpenStreetMap katkıcıları (ODbL); İzmir taramasında yapılar Overture Maps (ODbL). Arazi örtüsü: ESA WorldCover (CC BY 4.0). Yükselti: Copernicus DEM. İkizde three.js (MIT) kullanılır. Kod yapay zekâ desteğiyle yazıldı.
 
 **In English:** Which homes in İzmir's forest-edge neighbourhoods cannot get out by car if a road closes in a wildfire? Road network, fire spread, weather and evacuation simulation, with a 3D digital twin. Draft; timing not validated.
