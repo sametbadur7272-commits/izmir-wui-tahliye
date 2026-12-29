@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<title>Yıldızlar kapanan yol haritası</title>
+<meta name="claude:search" content="Buca Yıldızlar Mahallesi için tek dokunuşla çalışan yangın tahliye haritası. Bir yola dokununca o yol kapanır; harita mahsur kalan binaları, yaklaşık kişi sayısını ve en yakın ikinci çıkışı gösterir. A ve B bağlantılarının açık olduğu durum da denenir. Taslak, sahada doğrulanmadı.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1b1d1a);--ink:light-dark(#1d211c,#f1f0ea);--sub:light-dark(#545b52,#b9beb3);--cz:light-dark(#d9dcd3,#3b4038);--kir:light-dark(#c01f1f,#ff7a6e);--yes:light-dark(#006b35,#57cf8c);--dol:light-dark(#f3f4ee,#272a25)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.sayi{font-family:"Barlow Semi Condensed",Barlow,sans-serif;line-height:1.08;margin:0}
+button,a{font:inherit;color:inherit}:focus-visible{outline:3px solid var(--yes);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.sahne{display:grid;height:100%;grid-template:"h p" 100%/minmax(0,1fr) 380px}
+@media(max-width:760px){.sahne{grid-template:"h" 54% "p" 46%/100%}}
+#h{grid-area:h;background:#eef0e2;z-index:0}
+.p{grid-area:p;overflow-y:auto;padding:18px 20px 24px;border-left:1px solid var(--cz)}
+@media(max-width:760px){.p{border:0;border-top:1px solid var(--cz);padding:14px 16px 24px}}
+</style></head><body>
+<main class="sahne"><div id="h" aria-label="Yıldızlar haritası"></div>
+<section class="p">
+<style>
+h1{font-size:30px;font-weight:700}.alt{color:var(--sub);margin:6px 0 14px}
+#son{background:var(--dol);border-radius:10px;padding:14px 16px;margin:0 0 14px}
+#son.k{background:light-dark(#fdeceb,#3a201e)}#son p{margin:6px 0 0}
+.sayi{font-size:46px;font-weight:700;color:var(--kir)}#son.y .sayi{color:var(--yes);font-size:30px}
+.cik{border-top:1px solid var(--cz);margin-top:12px;padding-top:10px}.cik b{color:var(--yes)}
+h2{font-size:19px;font-weight:700;margin:18px 0 8px}
+.no{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:6px}
+.no button{min-height:48px;border:1px solid var(--cz);background:var(--bg);border-radius:8px;cursor:pointer;padding:4px 6px;text-align:left;line-height:1.15}
+.no b{font-size:18px;color:var(--kir)}.no span{display:block;font-size:13px;color:var(--sub)}.no button[aria-pressed=true]{border:2px solid var(--kir)}
+label.ac{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}label.ac input{width:22px;height:22px;accent-color:#006b35;flex:none}
+.dug{min-height:44px;border:1px solid var(--cz);background:var(--bg);border-radius:8px;padding:0 14px;cursor:pointer;margin-top:12px}
+details{border-top:1px solid var(--cz);padding:4px 0}summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}details p,details li{margin:0 0 8px;color:var(--sub)}details ul{padding-left:18px;margin:0}details a{color:var(--yes)}
+.uy{font-size:14px;color:var(--sub);margin:14px 0 0}
+.et{background:none;border:0;box-shadow:none}.et span{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font:700 14px "Barlow Semi Condensed",sans-serif;border-radius:12px;padding:2px 8px;color:#fff;background:#b01c1c;border:2px solid #fff}
+.et .yb{background:#006b35;margin-top:-24px}.et .bb{background:#ffc400;color:#222}.et .yy{background:none;border:0;color:#46525a;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;font-size:13px}.et .xx{background:#1d211c;font-size:16px}
+.leaflet-container{font:inherit}.leaflet-interactive:focus{outline:none}
+</style>
+<h1>Hangi yol kapanırsa kim çıkamaz?</h1>
+<p class="alt">Yıldızlar, Buca. Haritada bir yola dokun, o yol kapansın.</p>
+<div id="son" aria-live="polite">Harita yükleniyor...</div>
+<h2>Bağlantı açılırsa ne değişir?</h2>
+<label class="ac"><input type="checkbox" id="a-acik"> A açık (dereyi geçen 78 metre)</label>
+<label class="ac"><input type="checkbox" id="b-acik"> B açık (3 ile 9 arası, 26 metre)</label>
+<h2>Tek yola bağlı yerler</h2>
+<div class="no" id="no"></div>
+<p class="uy">10 ve 11 harita çerçevesinin dışında, yalnızca sayıları gösterilir.</p>
+<h2>Bilmen gerekenler</h2>
+<details><summary>Sayılar nereden geliyor?</summary><p>TÜİK 2025 nüfusu (873 kişi) konut sayılan 414 binaya eşit bölündü, sonuç 5'e yuvarlandı. Binaların bir kısmı ahır olabilir. Gerçek hane sayısı muhtardan alınacak.</p><p>Yollar ve binalar OpenStreetMap'ten. Haritada olmayan bir geçit varsa sonuç değişir. Kesikli çizilen toprak yollar çıkış sayılmadı, arabayla geçilip geçilmediği sahada görülecek.</p></details>
+<details><summary>İkinci çıkış nasıl seçiliyor?</summary><p>A ve B, 256 bağlantı içinden metre başına en çok kişiye yarayan iki yer. Diğerlerinde harita, mahsur kalan yolla açık kalan yol arasındaki en kısa boşluğu gösterir: en çok 450 metre, bina kesmez, kapanan yere 75 metreden yakın geçmez.</p><p>Bu boşluklar yol önerisi değil, sahada bakılacak ilk yerlerdir. Bağlantı girişteki kapanmayı çözer; içerideki sokaklar yine tek yola bağlı kalabilir.</p></details>
+<details><summary>A ve B hangi parsellerden geçiyor?</summary><p>TKGM Parsel Sorgu, 28 Aralık 2026. Yıldızlar Mahallesi, Körmenli mevkii:</p><ul><li>A: 52032/3, 2030/4, 2029/4 ve 52029/4. Dördü de tarla. Ortadaki dere yatağında parsel yok.</li><li>B: 52041/13 (tarla) ve 52041/11 (bahçeli kerpiç ev).</li></ul><p>Parsel Sorgu malikin şahıs mı hazine mi olduğunu göstermiyor, belediyeye sorulacak.</p></details>
+<details><summary>İtfaiye aracı geçer mi?</summary><p>Haritada yol genişliği yok, sahada ölçülecek. Binaların Yangından Korunması Hakkında Yönetmelik m. 22 iç ulaşım yolunda en az 4 metre, çıkmaz sokakta en az 8 metre genişlik istiyor.</p></details>
+<p class="uy">Taslak, sahada doğrulanmadı. Canlı yangın bilgisi vermez. Acil durumda 112'yi ara ve resmî duyuruya uy.<br>Samet Badur, DEÜ Şehir ve Bölge Planlama. Taralı alan: 2025'te yanan yer (EFFIS).</p>
+</section></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{const $=i=>document.getElementById(i),son=$('son');
+const yuv=k=>k<10?"10'dan az":'yaklaşık '+5*Math.round(k/5);
+const basla=V=>{
+ const ll=p=>[p[1],p[0]],LL=a=>a.map(ll),sin=[[0,0],[V.h,V.w]];
+ const m=L.map('h',{crs:L.CRS.Simple,minZoom:-3,maxZoom:3,zoomSnap:.25,maxBounds:[[-300,-300],[V.h+300,V.w+300]],zoomControl:false,attributionControl:false});
+ L.control.zoom({position:'topright',zoomInTitle:'Yakınlaştır',zoomOutTitle:'Uzaklaştır'}).addTo(m);L.control.scale({imperial:false}).addTo(m);
+ L.imageOverlay('zemin.jpg',sin).addTo(m);
+ const kd=()=>Math.max(1,2**(m.getZoom()+1));
+ const cv=L.canvas({padding:.4}),ciz=(a,o)=>L.polyline(LL(a),{renderer:cv,interactive:false,lineCap:'round',lineJoin:'round',...o}).addTo(m);
+ const kal=[];const K=(a,c,w,o={})=>kal.push([ciz(a,{color:c,...o}),w]);
+ V.oto.forEach(l=>K(l,'#9c4a3a',5.2));V.oto.forEach(l=>K(l,'#efa18f',3.8));V.dere.forEach(l=>K(l,'#4a9ad0',2.6));V.toprak.forEach(l=>K(l,'#8b6b3e',1.2,{dashArray:'5 4'}));
+ const y0=V.yol.filter(y=>!y.mo);y0.forEach(y=>K(y.c,'#77716a',y.a?5:3.3));y0.forEach(y=>K(y.c,y.a?'#ffdf78':'#fff',y.a?3.7:2.2));
+ V.dig.forEach(b=>L.polygon(LL(b),{renderer:cv,interactive:false,color:'#6e6259',weight:.5,fillColor:'#8f857b',fillOpacity:1}).addTo(m));
+ const B=V.bina.map(b=>L.polygon(LL(b[0]),{renderer:cv,interactive:false,color:'#4a413a',weight:.6,fillColor:'#6e6259',fillOpacity:1}).addTo(m));
+ const kalin=()=>kal.forEach(([l,w])=>l.setStyle({weight:w*Math.max(.8,Math.min(5,kd()*.95))}));
+ const et=(p,t,c)=>L.marker(ll(p),{interactive:false,keyboard:false,icon:L.divIcon({className:'et',iconSize:[0,0],html:`<span class="${c||''}">${t}</span>`})});
+ V.kapi.filter(k=>k.p[0]>0&&k.p[0]<V.w&&k.p[1]>0&&k.p[1]<V.h).forEach(k=>et(k.p,k.no).addTo(m));
+ V.bul.forEach(b=>et(b.p,'Buluşma '+b.t[0],'bb').addTo(m));
+ let sec=null,gec=L.layerGroup().addTo(m),bag=L.layerGroup().addTo(m);
+ const dur=()=>($('a-acik').checked?1:0)+($('b-acik').checked?2:0);
+ const goster=()=>{
+  gec.clearLayers();bag.clearLayers();const d=dur();
+  if(d&1){L.polyline(LL(V.A),{color:'#006b35',weight:7}).addTo(bag)}if(d&2){L.polyline(LL(V.B),{color:'#006b35',weight:7}).addTo(bag)}
+  document.querySelectorAll('.no button').forEach(b=>b.setAttribute('aria-pressed',!!sec&&sec.no==b.dataset.n));
+  const id=sec?V.kume[sec.y.s[d]]:[],kap=new Set(id);
+  B.forEach((b,i)=>b.setStyle(kap.has(i)?{fillColor:'#d61f1f',color:'#7a0c0c'}:{fillColor:'#6e6259',color:'#4a413a'}));
+  if(!sec){son.className='';son.innerHTML='<b>Henüz kapalı yol yok.</b><p>Haritada bir yola ya da aşağıda bir numaraya dokun.</p>';return}
+  L.polyline(LL(sec.y.c),{color:'#d61f1f',weight:8,opacity:.9,interactive:false}).addTo(gec);et(sec.p,'Kapandı','xx').addTo(gec);
+  const ad=sec.y.n?sec.y.n:'Bu yol',sil='<button class="dug" id="sil">Yolu yeniden aç</button>';
+  if(!id.length){son.className='y';son.innerHTML=`<div class="sayi">Kimse mahsur kalmıyor</div><p><span class="ad"></span> kapanınca herkes başka bir yoldan çıkabiliyor.</p>${sil}`}
+  else{const k=id.reduce((t,i)=>t+V.bina[i][3],0),o=V.oneri[sec.y.o[d]],or=id.filter(i=>V.bina[i][2]<=100).length;let c;
+   if(!o)c='<p class="cik"><b>İkinci çıkış yok.</b> 450 metre içinde uygun bir boşluk bulunamadı. Uyarı buraya erken gitmeli.</p>';
+   else{L.polyline(LL(o.p),{color:'#fff',weight:9,interactive:false}).addTo(gec);L.polyline(LL(o.p),{color:'#006b35',weight:5,dashArray:'9 7',interactive:false}).addTo(gec);
+    et([(o.p[0][0]+o.p[1][0])/2,(o.p[0][1]+o.p[1][1])/2],o.ad?`${o.ad}, ${o.m} m`:`${o.m} m`,'yb').addTo(gec);
+    const z=(o.ad=='A'?'Dereyi geçiyor, köprü ya da menfez ister.':o.ad=='B'?'Önce sahada geçilip geçilmediğine bak.':[o.de?'Dereyi geçiyor.':'',o.ag>=50?'Çoğu ağaçlık.':'',o.eg>10?`Eğim %${o.eg}.`:'','Yol önerisi değil, sahada bakılacak yer.'].join(' '));
+    c=`<p class="cik"><b>İkinci çıkış ${o.ad?'burası: '+o.ad:'için en kısa boşluk'}, ${o.m} metre.</b> ${z}</p>`}
+   son.className='k';son.innerHTML=`<div class="sayi">${yuv(k)}</div><p><b>kişi mahsur</b> (${id.length} bina). Kapanan: <span class="ad"></span>.</p><p>${or==id.length?'Binaların hepsi ormana 100 metreden yakın.':or?or+' bina ormana 100 metreden yakın.':'Ormana 100 metreden yakın bina yok.'}</p>${c}${sil}`}
+  son.querySelector('.ad').textContent=ad;$('sil').onclick=()=>{sec=null;goster()}};
+ const kapat=(y,p,no)=>{sec={y,p,no};goster()};
+ // dokunma alanı
+ V.yol.filter(y=>!y.mo).sort((a,b)=>b.a-a.a).forEach(y=>L.polyline(LL(y.c),{color:'#000',opacity:0,weight:22}).on('click',e=>{L.DomEvent.stop(e);const q=e.latlng;let en=1e9,p=y.c[0];for(let i=1;i<y.c.length;i++){const[a,b]=[y.c[i-1],y.c[i]],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((q.lng-a[0])*dx+(q.lat-a[1])*dy)/(dx*dx+dy*dy||1))),n=[a[0]+t*dx,a[1]+t*dy],u=(n[0]-q.lng)**2+(n[1]-q.lat)**2;if(u<en){en=u;p=n}}kapat(y,p)}).addTo(m));
+ $('no').innerHTML=V.kapi.map(k=>`<button data-n="${k.no}" aria-pressed="false"><b>${k.no}</b><span>${k.kisi} kişi</span></button>`).join('');
+ $('no').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=V.kapi[b.dataset.n-1];
+  if(k.p[0]<0||k.p[0]>V.w||k.p[1]<0||k.p[1]>V.h){sec=null;goster();son.className='k';son.innerHTML=`<div class="sayi">yaklaşık ${k.kisi}</div><p><b>kişi</b> (${k.bina} bina). ${k.no} numara harita dışında. Giriş: ${k.ll.join(', ')}</p>`;return}
+  let en=null,bu=-1;V.yol.forEach(y=>{const n=V.kume[y.s[0]].length;if(n!=k.bina)return;y.c.forEach(c=>{const u=Math.hypot(c[0]-k.p[0],c[1]-k.p[1]);if(bu<0||u<bu){bu=u;en=y}})});
+  if(en){const i=en.c.reduce((a,c,i)=>Math.hypot(c[0]-k.p[0],c[1]-k.p[1])<Math.hypot(en.c[a][0]-k.p[0],en.c[a][1]-k.p[1])?i:a,0),j=i?i-1:Math.min(1,en.c.length-1);
+   kapat(en,[(en.c[i][0]+en.c[j][0])/2,(en.c[i][1]+en.c[j][1])/2],k.no);const s=V.kume[en.s[0]].flatMap(i=>[ll(V.bina[i][0][0])]);m.fitBounds(L.latLngBounds([...s,ll(k.p)]).pad(.35),{maxZoom:1.25})}};
+ $('a-acik').onchange=$('b-acik').onchange=goster;
+ m.on('zoomend',kalin);m.fitBounds([[150,200],[2110,1650]]);kalin();$('no').querySelector('[data-n="1"]').click();
+ new ResizeObserver(()=>m.invalidateSize()).observe($('h'))};
+fetch('veri.json').then(r=>r.json()).then(basla).catch(e=>{console.error(e);son.textContent='Harita açılamadı. Sayfayı yenile.'})}
+</script></body></html>

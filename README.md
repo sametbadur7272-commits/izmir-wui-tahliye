@@ -14,6 +14,10 @@ Orman yangınında yol kapanırsa kim çıkamaz? Yol ağı, yangın yayılımı 
 - 921 kırsal mahallenin 902'sinde veri yeterliydi; 610.143 yapının 141.283'ü (yaklaşık %23) tek yola bağlı çıktı. Sayılan şey kişi değil yapıdır; sahada doğrulanmadı.
 - Tarama aracı: [`tek_yol/`](tek_yol/) (Python ve PostGIS, saha formu). Haritanın dosyaları: [`izmir_harita/`](izmir_harita/).
 
+## Yıldızlar kapanan yol haritası
+
+Bir yola dokununca kimin mahsur kaldığını gösteren harita: [`yildizlar_harita/`](yildizlar_harita/) · canlı: https://claude.ai/artifact/Xa6kLy4jf54Q6prtwBnhUp
+
 ## Öne çıkan bulgular
 
 - Yıldızlar'da 873 kişinin tahminen 540–670'i arabayla yalnızca tek yoldan çıkabiliyor.
