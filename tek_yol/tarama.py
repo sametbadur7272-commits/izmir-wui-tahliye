@@ -20,7 +20,7 @@ Ne yapar?
  6. Orman yakınlığı, eğim, rüzgâr yönü ve yanan alanı ekler, sıraya koyar.
 Kişi sayısı üretmez, BİNA sayar. Hane için muhtarlık ya da TÜİK verisi gerekir.
 """
-import argparse, math, re
+import argparse, math, re, shapely
 from pathlib import Path
 import numpy as np, pandas as pd, geopandas as gpd, networkx as nx
 from scipy.spatial import cKDTree
@@ -89,21 +89,47 @@ def ag_kur(yollar, tr, alan=None):
 def raster(yollar):
     """Bir ya da birkaç rasterdan nokta okur; metre cinsinden (x, y) alır."""
     import rasterio, pyproj
-    A = [rasterio.open(y) for y in yollar]
+    A = [rasterio.open(y) for y in yollar]; donusum = {}
     def oku(pts, crs):
-        v = np.full(len(pts), np.nan)
+        P = np.asarray(pts, float).reshape(-1, 2); v = np.full(len(P), np.nan); ll = {}
         for r in A:
-            t = pyproj.Transformer.from_crs(crs, r.crs, always_xy=True).transform
-            x, y = t([p[0] for p in pts], [p[1] for p in pts]); bb = r.bounds
-            ic = np.array([bb.left <= a <= bb.right and bb.bottom <= b <= bb.top for a, b in zip(x, y)]) & np.isnan(v)
+            anahtar = (crs, r.crs.to_string())
+            if anahtar not in donusum: donusum[anahtar] = pyproj.Transformer.from_crs(crs, r.crs, always_xy=True).transform   # bir kez kur
+            if anahtar not in ll: ll[anahtar] = donusum[anahtar](P[:, 0], P[:, 1])
+            x, y = ll[anahtar]; bb = r.bounds
+            ic = (x >= bb.left) & (x <= bb.right) & (y >= bb.bottom) & (y <= bb.top) & np.isnan(v)
             if ic.any():                        # noktaları saran pencereyi bir kerede oku
-                xi, yi = np.asarray(x)[ic], np.asarray(y)[ic]; T = ~r.transform
+                xi, yi = x[ic], y[ic]; T = ~r.transform
                 c, s = (np.floor(q).astype(int) for q in (T.a*xi+T.c, T.e*yi+T.f)); c = np.clip(c, 0, r.width-1); s = np.clip(s, 0, r.height-1)
                 w = r.read(1, window=((s.min(), s.max()+1), (c.min(), c.max()+1))); v[ic] = w[s-s.min(), c-c.min()]
         return v
     return oku
 
-def tara(G, XY, bina, yer, crs, dem=None, orman=None, yanan=None, enaz=5, baglanti=450, yol_uzakligi=300, ayrinti=False):
+DILIM = ((0, 30), (30, 120), (120, 400), (400, 1000), (1000, 2000), (2000, 4000))      # aday hatlar kısadan uzuna, dilim dilim denenir
+OTOYOL = ('motorway', 'motorway_link')      # erişim denetimli: köy yolu bağlanamaz, üstünden de geçilemez
+def otoyol(G):
+    """Ağdaki otoyol ve bağlantı kolları: (geometri ağacı, yalnız otoyola değen düğümler)."""
+    g = [d['geom'] for _, _, d in G.edges(data=True) if d.get('sinif') in OTOYOL and d.get('geom') is not None]
+    dugum = {n for n in G if G.degree(n) and all(d.get('sinif') in OTOYOL for _, _, d in G.edges(n, data=True) if 'geom' in d) and any('geom' in d for _, _, d in G.edges(n, data=True))}
+    return shapely.STRtree(g), dugum
+
+def kuru(A, B, orman, crs, oto=None, yapi=None):
+    """Hat başına: arazi örtüsünde su (ESA WorldCover sınıf 80) üstünden geçmiyorsa True. 10 m arayla bakar; 2 ve üzeri su noktası = su geçişi. Otoyola 40 m ve daha yakın hat da elenir (gişe ve servis kolları)."""
+    A = np.atleast_2d(np.asarray(A, float)); B = np.atleast_2d(np.asarray(B, float))
+    n = np.maximum(2, (np.hypot(*(B-A).T)//10).astype(int)+1); no = np.repeat(np.arange(len(A)), n)
+    f = np.concatenate([np.linspace(0, 1, k) for k in n])[:, None]; P = A[no]+(B[no]-A[no])*f
+    su = np.asarray(orman([tuple(q) for q in P], crs)) == 80
+    iyi = np.bincount(no, weights=su, minlength=len(A)) < 2
+    if oto is not None and len(oto.geometries):
+        k = oto.query(shapely.linestrings(np.stack([A, B], 1)), predicate='dwithin', distance=40)[0]; iyi[np.unique(k)] = False
+    if yapi is not None and iyi.any():      # bina üstünden geçmesin: 4 m arayla, yapıya (tabanı kare sayılır) değen hat elenir
+        ix = np.where(iyi)[0]; n = np.maximum(2, (np.hypot(*(B[ix]-A[ix]).T)//4).astype(int)+1); no = np.repeat(np.arange(len(ix)), n)
+        f = np.concatenate([np.linspace(0, 1, k) for k in n])[:, None]; P = A[ix][no]+(B[ix][no]-A[ix][no])*f
+        d, j = yapi[0].query(P, k=3, distance_upper_bound=30); var = np.isfinite(d); r = np.zeros_like(d); r[var] = yapi[1][j[var]]
+        iyi[ix[np.unique(no[(var & (d < r)).any(1)])]] = False
+    return iyi
+
+def tara(G, XY, bina, yer, crs, dem=None, orman=None, yanan=None, enaz=5, baglanti=450, yol_uzakligi=300, ayrinti=False, yapi=None):
     """Cepleri bulur ve özelliklerini hesaplar. bina: (n,2) dizi; yer: [(ad, x, y)]
     G içinde 'DIS' düğümü varsa alan sınırından çıkan yolları temsil eder."""
     es = [e for e in G.edges if 'geom' in G.edges[e]]; T = STRtree([G.edges[e]['geom'] for e in es]); bn = np.asarray(bina, float)
@@ -119,11 +145,13 @@ def tara(G, XY, bina, yer, crs, dem=None, orman=None, yanan=None, enaz=5, baglan
     for e in br: u, v = tuple(e); Q.add_edge(no[u], no[v], e=e)
     ana = nx.node_connected_component(Q, kok); dis = Q.subgraph(ana - guv); bb = {}
     for i in np.where(ok)[0]: bb.setdefault(frozenset(es[ei[i]]), []).append(i)
+    oto, oto_d = otoyol(G)
     def sik(dugum):                          # yol boyunca 15 m arayla nokta
-        P = [XY[n] for n in dugum if n in XY]
-        for a, c, g in G.subgraph(dugum).edges(data='geom'):
-            if g is not None: P += [g.interpolate(t).coords[0] for t in np.arange(15, g.length, 15)]
-        return np.array(P)
+        P = [XY[n] for n in dugum if n in XY and n not in oto_d]
+        for a, c, d_ in G.subgraph(dugum).edges(data=True):
+            g = d_.get('geom')
+            if g is not None and d_.get('sinif') not in OTOYOL: P += [g.interpolate(t).coords[0] for t in np.arange(15, g.length, 15)]
+        return np.array(P).reshape(-1, 2)
     cepler_ = [set().union(*[bil[a] for a in c]) for c in nx.connected_components(dis)]; hepsi = [sik(bil[kok])]+[sik(c) for c in cepler_]
     nokt = np.vstack(hepsi); sahip = np.repeat(np.arange(len(hepsi)), [len(h) for h in hepsi])   # 0: güvenli ağ, k: k. cep
     KN = cKDTree(nokt); KY = cKDTree([(a[1], a[2]) for a in yer]) if yer else None; cepler = []
@@ -137,14 +165,21 @@ def tara(G, XY, bina, yer, crs, dem=None, orman=None, yanan=None, enaz=5, baglan
         r = dict(bina=len(idx), x=XY[up][0], y=XY[up][1], mx=m[0], my=m[1], yol=ge['ad'] or '(adsız)', yol_sinifi=ge['sinif'], yol_eni_m=ge['en'])
         if KY is not None: dd, j = KY.query(m); r.update(yerlesim=yer[j][0], yerlesime_m=round(dd))
         # ikinci bağlantı: girişten en az 100 m uzağa inen en kısa kuş uçuşu
-        r['baglanti_m'] = np.nan; A = hepsi[no_]; yk = np.array(KN.query_ball_point(A.mean(0), baglanti+np.hypot(*(A-A.mean(0)).T).max()+1), int); yk = yk[(sahip[yk] != no_) & (np.hypot(*(nokt[yk]-np.array(XY[up])).T) >= 100)]; hed = nokt[yk]; hs_ = sahip[yk]
+        r['baglanti_m'] = np.nan; A = hepsi[no_]; yk = np.empty(0, int) if not len(A) else np.array(KN.query_ball_point(A.mean(0), baglanti+np.hypot(*(A-A.mean(0)).T).max()+1), int); yk = yk[(sahip[yk] != no_) & (np.hypot(*(nokt[yk]-np.array(XY[up])).T) >= 100)]; hed = nokt[yk]; hs_ = sahip[yk]
         if len(yk):
             K2 = cKDTree(hed); k = min(40, len(yk)); dd, j = K2.query(A, k=k, distance_upper_bound=baglanti); dd = dd.reshape(len(A), -1); j = j.reshape(len(A), -1)
-            for f in np.argsort(dd, axis=None):   # kısadan uzuna; hat, kapanan yere 75 m'den yakın geçmesin (aynı yolun yanı sayılmaz)
-                m_, n_ = divmod(int(f), dd.shape[1])
-                if not np.isfinite(dd[m_, n_]): break
-                p2 = hed[j[m_, n_]]
-                if LineString([A[m_], p2]).distance(Point(XY[up])) >= 75: r.update(baglanti_m=round(dd[m_, n_]), bx1=A[m_][0], by1=A[m_][1], bx2=p2[0], by2=p2[1], inis='başka cep' if hs_[j[m_, n_]] else 'açık yol'); break
+            duz = dd.ravel(); aday = np.where(np.isfinite(duz))[0]; aday = aday[np.argsort(duz[aday], kind='stable')]
+            if len(aday):                                                    # hat, kapanan yere 75 m'den yakın geçmesin; su üstünden geçmesin
+                a_ = A[aday//dd.shape[1]]; b_ = hed[j.ravel()[aday]]
+                uz_ = shapely.distance(shapely.linestrings(np.stack([a_, b_], 1)), Point(XY[up])) >= 75
+                sira_ = np.where(uz_)[0]
+                for g0, g1 in DILIM:
+                    sec = sira_[g0:g1]
+                    if not len(sec): break
+                    ku = kuru(a_[sec], b_[sec], orman, crs, oto, yapi) if orman else np.ones(len(sec), bool)
+                    if ku.any():
+                        q = sec[int(np.argmax(ku))]; k_ = aday[q]
+                        r.update(baglanti_m=round(duz[k_]), bx1=a_[q][0], by1=a_[q][1], bx2=b_[q][0], by2=b_[q][1], inis='başka cep' if hs_[j.ravel()[k_]] else 'açık yol'); break
         if orman:
             ac = np.arange(0, 360, 22.5); ya = np.array([25, 50, 75, 100, 150, 200, 300.]); ornek = P[np.linspace(0, len(P)-1, min(25, len(P))).astype(int)]
             gr = [(p[0]+R*math.sin(math.radians(a)), p[1]+R*math.cos(math.radians(a))) for p in ornek for a in ac for R in ya]

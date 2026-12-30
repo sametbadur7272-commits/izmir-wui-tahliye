@@ -2,56 +2,70 @@
 
 Soru: Hangi kırsal yerleşimde kaç bina tek yola bağlı ve en yakın ikinci çıkış nerede olabilir?
 
+## Ege: 8 il, tek tık ekran ve otomatik rapor
+
 | Dosya | Ne yapar? |
 |---|---|
-| `tarama.py` | OpenStreetMap dosyasını okur, tek yola bağlı yerleri bulur ve sıraya koyar |
+| `ege_indir.py` | Yol, yapı, yer adı, dere, yükseklik ve arazi örtüsü verisini indirir |
+| `nufus.py` | TÜİK mahalle ve köy nüfusunu yapılara dağıtır |
+| `pg_dogrula.py` | Taramayı 8 ilde PostGIS/pgRouting ile yeniden sayar |
+| `yanan_ege.py` | 2024-2026 yanan alanları Sentinel-2'den çıkarır (`yanan_alan.py` ile) |
+| `ege_tara.py` | İl il tarar, sonuç `sonuc_<il kodu>.pkl` |
+| `paket.py` | Excel ve CSV listelerini ve harita ekranının verisini üretir |
+| `ekran.html` | Yola tıkla ekranı; `paket.py` çıktısındaki `site/` klasörüne `index.html` adıyla konur |
+| `otomatik.py` | Form verisi geldikçe 2 sayfa özet ve A3 paftayı yeniler |
+| `toplu.py` | Listedeki yerler için 2 sayfa ve A3 paftayı toplu üretir (il, ilk N ya da hepsi) |
+| `dogrula.py` | Aynı hesabı pgRouting ve OSMnx ile tekrarlar |
+
+```
+pip install geopandas networkx rasterio scipy shapely pyproj pandas pyarrow matplotlib reportlab openpyxl pillow
+python ege_indir.py ege yer alan yol su raster bina
+python yanan_ege.py ege
+python ege_tara.py ege 35 45 09 20 48 03 43 64
+python paket.py ege urun
+cp ekran.html urun/site/index.html
+python -m http.server -d urun/site 8000        # ekran: http://localhost:8000
+python toplu.py --veri ege --liste urun/Ege_oncelik_listesi.csv --il-basina 10 --cikti paftalar_ege
+python otomatik.py --veri ege --yer Yıldızlar --ilce Buca --gelen gelen_formlar --cikti raporlar
+```
+
+`--parsel` ve `--durak` ile TKGM notları ve buluşma yerleri rapora eklenir (örnekler `ornek_yildizlar/` içinde). `dogrula.py` ve `yanan_ege.py` seçenekleri dosyaların başında yazılıdır. İzmir'de önceki 921 kırsal mahalle listesini korumak için `izmir_tara.py` çıktısı `ege` klasörünün yanındaki `izmir/sonuc.pkl` olmalıdır; yoksa İzmir de diğer illerin kuralıyla taranır.
+
+Nüfus dosyaları: TÜİK MEDAS (biruni.tuik.gov.tr/medas), Adrese Dayalı Nüfus, "Belediye, köy ve mahalle nüfusları". Mahalle ve köy raporunu CSV indirip `ege/nufus/mahalle2025.csv` ve `ege/nufus/koy2025.csv` adıyla koy. Mahalle nüfusu, o mahalledeki konut boyutunda yapılara eşit bölünür; toplam TÜİK nüfusunu geçmez.
+
+İkinci bağlantı su, bina ya da otoyol üstünden geçirilmez. Küçük dere kesilirse "köprü ister" diye işaretlenir.
+
+Parselleri tek tek bakıp `ege/parsel_kontrol.csv` dosyasına yazabilirsin (b1_enlem, b1_boylam, arazi). TKGM Parsel Sorgu'nun arkasındaki servisten otomatik veri çekmek kullanım koşullarına aykırıdır.
+
+Kobo: `python form_uret.py raporlar/Yıldızlar/cepler.csv` formu rapordaki numaralarla üretir. Formu Kobo'ya yükle, kayıtları CSV ("Question & choice names") olarak dışa aktar, `gelen_formlar` klasörüne koy; `otomatik.py` 2 sayfa ve A3 paftayı yeniler. Bu yol 30 Aralık 2026'da gerçek hesapla denendi. Anahtarla (`kobo.json`) doğrudan çekme denenmedi; anahtar yalnız kendi bilgisayarında durmalı.
+
+## Yardımcı dosyalar
+
+| Dosya | Ne yapar? |
+|---|---|
+| `tarama.py` | Tek yola bağlı yerleri bulan çekirdek kod; bir `.osm.pbf` dosyasıyla tek başına da çalışır |
 | `tarama_postgis.sql` | Aynı taramanın PostGIS ve pgRouting sürümü |
-| `rapor.py` | Tarama sonucundan 2 sayfa özet ve A3 pafta üretir, saha formunu ekler |
-| `Yildizlar_Kobo_Formu.xlsx` | KoboToolbox saha formu, telefonda internetsiz çalışır |
-| `form_uret.py` | Formu yeniden üretir (nokta listesi dosyanın başında) |
-| `ornek_dort_mahalle/` | Yıldızlar, Kaynaklar, Zafer ve Yakaköy için gerçek sonuç |
-| `overture_indir.py` | Overture Maps'ten yapıları indirir (haritada yapısı eksik mahalleler için) |
-| `yanan_alan.py` | Sentinel-2'den yanan alan maskesi çıkarır |
-| `izmir_tara.py`, `izmir_excel.py` | İzmir taramasını ve Excel listesini üretir (dosya yolları bu çalışmaya göre yazılı) |
-| `altlik.py`, `harita_veri.py`, `izmir_harita/index.html` | Tıklanabilir haritayı üretir |
-
-## Çalıştırma
-
-```
-pip install osmium geopandas networkx rasterio scipy shapely pyproj pandas matplotlib reportlab openpyxl
-python tarama.py turkey-latest.osm.pbf --alan 26.1 37.8 28.6 39.4 --cikti izmir --dem dem.tif --orman worldcover.tif --yanan effis.geojson
-python rapor.py izmir --yerlesim Yakaköy --nufus 1606 --toplam-bina 1562 --kobo kobo_export.csv
-```
-
-`--alan` sırası: batı, güney, doğu, kuzey. İl sınırı değil dikdörtgendir, komşu illerden yer de girer.
-
-İki süzgeç kurum verisi gelince kullanılır: `--mulkiyet parsel.geojson` (`malik` alanı olan parsel dosyası; boşluğun kimin arazisinden geçtiğini yazar) ve `--arac-eni` (itfaiye aracının istediği en, metre; değeri belediyeden alınır). Açık veride ikisi de yok.
-
-İzmir 28 Aralık 2026'da Overture yapılarıyla çalıştırıldı: 921 kırsal mahallenin 902'sinde veri yeterliydi, 610.143 yapının 141.283'ü tek yola bağlı çıktı. Sonuç `Izmir_Kirsal_Oncelik_Listesi.xlsx` dosyasında.
-
-## Saha formu
-
-KoboToolbox'ta yeni proje açarken "Upload an XLSForm" seçilip `Yildizlar_Kobo_Formu.xlsx` yüklenir. Veri indirirken CSV ve "XML values and headers" seçilir.
+| `rapor.py` | 2 sayfa özet ve A3 paftayı çizer (`otomatik.py` çağırır) |
+| `form_uret.py`, `Yildizlar_Kobo_Formu.xlsx` | KoboToolbox saha formu |
+| `ornek_yildizlar/` | 30 Aralık 2026 sonucu: özet, A3, küme listesi |
 
 ## Ne doğrulandı?
 
-- Overture yapılarıyla İzmir çalıştırmasında Yıldızlar'ın en kalabalık iki yeri A ve B bağlantılarıyla aynı yerde çıktı (76 m ve 26 m). Mahallede pay %52 (756 yapının 394'ü), çünkü ahır ve depo da sayılıyor.
-- Yıldızlar'da ilk on giriş, Python ve PostGIS sürümlerinde aynı yerlerde bulundu.
-- İzmir sonucunda rastgele 60 yerin girişi kesildi, hepsinde yapılar dış yoldan koptu.
-- Bütün binalar sayılınca pay Kaynaklar'da %21, Yakaköy'de %38 (önceki hesapla aynı), Zafer'de %19 (önce %17), Yıldızlar'da %74 (önce %77). Varsayılan ayar 5 binadan küçük yerleri ve yola 300 metreden uzak binaları saymaz, bu yüzden daha düşük çıkar.
+- Kapanınca ağı bölen 191.164 yol parçası, 8 ilde PostGIS/pgRouting ile birebir aynı çıktı. Küme sayısı 65.328'e karşı 65.322.
+- Yıldızlar'da 394 yapı, 479 kişi tek yola bağlı. Karar ekranı, liste, rapor ve form aynı sayıları kullanır.
+- Kobo akışı gerçek hesapla uçtan uca denendi.
+
+Bunlar hesabı sınar, sahayla uyumu sınamaz.
 
 ## Öncelik puanı
 
-`bina × (1 + ormana 100 m içindeki bina oranı) × (1 + 0,5 × poyraz ya da lodos yönündeki orman payı) × (1 + orman yokuş aşağıdaysa eğim/30)`
+`yapı × (1 + ormana 100 m içindeki yapı oranı) × (1 + 0,5 × poyraz ya da lodos yönündeki orman payı) × (1 + orman yokuş aşağıdaysa eğim/30)`
 
 Katsayılar seçimdir, ölçüm değildir. 100 metre eşiği Avustralya BAL (AS 3959) yönteminden alındı.
 
 ## Bilinen eksikler
 
-- Kişi ya da konut değil yapı sayar; ahır ve depo da girer.
-- İzmir'de 6.631 yerin hiçbirinde giriş yolunun genişliği haritada yazılı değil; itfaiye süzgeci belediye verisi ister.
-- Arazinin şahıs mı hazine mi olduğu açık veride yok.
+- Kişi sayısı kayıtlı nüfusun yapılara eşit bölünmesidir; hane sayımı değildir.
+- Yol genişliği ve parsel sahibi açık veride yok. TKGM yalnız parselin niteliğini gösterir.
 - Yapıların bir kısmı uydudan yapay zekâ ile çıkarılmış, hatalı olabilir. Eksik çizilmiş yol sonucu değiştirir.
-- 2025 yanan alan maskesi EFFIS Buca yangın sınırının %79'uyla örtüştü; 5 hektardan küçük yangınlar görünmez.
-- Ege'nin İzmir dışındaki illeri henüz taranmadı.
-- 15 metreden kısa boşluk çoğu zaman çizim kopukluğu olabilir.
+- Orman zemini 2021 tarihlidir; sonradan yanan yerler ayrı katmandır ve puana girmez.

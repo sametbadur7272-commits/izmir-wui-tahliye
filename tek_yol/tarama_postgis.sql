@@ -5,6 +5,7 @@
 --   cikis(dugum bigint)          -- alan sınırından dışarı çıkan yolların uç düğümleri
 -- Aynı iki düğüm arasında birden çok yol varsa ayrı satır olarak kalmalı; pgr_bridges bunları köprü saymaz.
 CREATE EXTENSION IF NOT EXISTS postgis; CREATE EXTENSION IF NOT EXISTS pgrouting;
+SET work_mem = '512MB';
 CREATE INDEX IF NOT EXISTS yol_g ON yol USING gist(geom); ANALYZE yol; ANALYZE bina;
 
 -- Dışarıyı tek düğüm (-1) say: çıkış düğümleri çift hatla bağlanır, böylece kendileri köprü olmaz.
@@ -26,12 +27,20 @@ CREATE TABLE giris AS SELECT k.id, CASE WHEN k.source IN (SELECT node FROM guven
   FROM kenar k JOIN kopru USING (id) WHERE (k.source IN (SELECT node FROM guvenli)) <> (k.target IN (SELECT node FROM guvenli));
 -- 4) Girişler çıkınca her cep ayrı bir parça olur
 DROP TABLE IF EXISTS parca; CREATE TABLE parca AS SELECT node, component FROM pgr_connectedComponents('SELECT id, source, target, cost, reverse_cost FROM kenar WHERE id NOT IN (SELECT id FROM giris)');
--- 5) Her binayı en yakın yola bağla (en çok 300 m), cebe göre say
+-- 5) Her binayı en yakın yola bağla (en çok 300 m), cebe göre say. Büyük illerde de hızlı: iki düz birleştirme.
+DROP TABLE IF EXISTS bagli;
+CREATE TABLE bagli AS SELECT b.id AS bina, y.id AS yol, y.kaynak FROM bina b CROSS JOIN LATERAL
+  (SELECT id, kaynak, geom FROM yol WHERE kaynak <> hedef ORDER BY yol.geom <-> b.geom LIMIT 1) y WHERE ST_DWithin(y.geom, b.geom, 300);
+ANALYZE giris; ANALYZE parca; ANALYZE bagli;
 DROP TABLE IF EXISTS cep;
 CREATE TABLE cep AS
-WITH bagli AS (SELECT b.id AS bina, y.id AS yol, y.kaynak FROM bina b CROSS JOIN LATERAL
-        (SELECT id, kaynak, geom FROM yol WHERE kaynak <> hedef ORDER BY yol.geom <-> b.geom LIMIT 1) y WHERE ST_DWithin(y.geom, b.geom, 300)),
-     say AS (SELECT g.id AS giris, count(*) AS bina FROM giris g LEFT JOIN parca p ON p.node = g.ic   -- tek çıkmaz sokaksa parça oluşmaz
-        JOIN bagli b ON b.yol = g.id OR (b.yol NOT IN (SELECT id FROM giris) AND EXISTS (SELECT 1 FROM parca q WHERE q.node = b.kaynak AND q.component = p.component)) GROUP BY 1)
+WITH ice AS (SELECT g.id AS giris, p.component FROM giris g LEFT JOIN parca p ON p.node = g.ic),
+     say AS (
+       SELECT giris, sum(n)::int AS bina FROM (
+         SELECT b.yol AS giris, count(*) AS n FROM bagli b JOIN giris g ON g.id = b.yol GROUP BY 1          -- giriş yolunun üstündekiler
+         UNION ALL
+         SELECT i.giris, count(*) FROM bagli b JOIN parca p ON p.node = b.kaynak JOIN ice i ON i.component = p.component
+          WHERE NOT EXISTS (SELECT 1 FROM giris g WHERE g.id = b.yol) GROUP BY 1) t
+       GROUP BY 1)
 SELECT s.giris, s.bina, y.ad, y.sinif, y.geom FROM say s JOIN yol y ON y.id = s.giris WHERE s.bina >= 5;
 SELECT giris, bina, coalesce(nullif(ad,''),'(adsız)') AS yol, sinif FROM cep ORDER BY bina DESC LIMIT 20;
