@@ -1,0 +1,11 @@
+﻿sira,bina,yol,yol_sinifi,yol_eni_m,yerlesim,yerlesime_m,baglanti_m,orman_100m_bina_orani,poyraz_yonunde_orman,lodos_yonunde_orman,orman_asagida_egim_yuzde,inis,oncelik,il_icinde,il,ilce,konut,kisi,cevre_1km_bina,kirsal,bosluk_ortusu,giris_boylam,giris_enlem,b1_boylam,b1_enlem,b2_boylam,b2_enlem
+1,85,(adsız),residential,,Yıldızlar,771,76.0,1.0,0.51,0.42,-13.7,başka cep,213.4,True,İzmir,Buca,80,107.9,370,True,ağaçlık/çalılık,27.22985,38.306432,27.234191,38.30903,27.233403,38.309321
+2,64,(adsız),residential,,Yıldızlar,256,131.0,1.0,0.46,0.45,-7.1,açık yol,157.4,True,İzmir,Buca,62,83.7,429,True,tarım/otlak,27.23916,38.318783,27.237986,38.315117,27.236588,38.31554
+3,67,(adsız),residential,,Yıldızlar,258,311.0,0.8,0.28,0.04,-3.0,açık yol,137.5,True,İzmir,Buca,59,79.6,389,True,tarım/otlak,27.236731,38.315785,27.234299,38.316652,27.235493,38.314014
+4,20,(adsız),residential,,Yıldızlar,1439,208.0,1.0,0.78,0.41,-9.4,açık yol,55.6,True,İzmir,Buca,19,25.6,146,True,tarım/otlak,27.227774,38.302406,27.230351,38.302728,27.228223,38.303566
+5,22,(adsız),living_street,,Yıldızlar,383,111.0,0.95,0.4,0.05,-2.7,açık yol,51.5,True,İzmir,Buca,18,24.3,349,True,ağaçlık/çalılık,27.238376,38.317919,27.237793,38.318798,27.239054,38.318676
+6,45,(adsız),residential,,Yıldızlar,415,74.0,0.08,0.01,0.09,-0.8,başka cep,50.8,True,İzmir,Buca,41,55.3,424,True,yapılaşmış,27.234112,38.312652,27.233192,38.312957,27.233281,38.313623
+7,46,(adsız),residential,,Yıldızlar,282,74.0,0.08,0.01,0.01,-1.0,başka cep,49.9,True,İzmir,Buca,38,51.3,424,True,yapılaşmış,27.234496,38.313042,27.233281,38.313623,27.233192,38.312957
+8,14,(adsız),unclassified,,Yıldızlar,2619,,1.0,0.84,0.86,-3.7,,40.0,True,İzmir,Buca,8,10.8,258,True,,27.264317,38.332618,,,,
+9,15,(adsız),residential,,Yıldızlar,653,76.0,1.0,0.16,0.2,-3.1,başka cep,33.0,True,İzmir,Buca,15,20.2,425,True,ağaçlık/çalılık,27.232137,38.310335,27.233403,38.309321,27.234191,38.30903
+10,16,(adsız),living_street,,Yıldızlar,114,225.0,0.94,0.07,0.06,-0.9,açık yol,32.1,True,İzmir,Buca,15,20.2,426,True,tarım/otlak,27.236273,38.315064,27.234543,38.316523,27.237084,38.316201

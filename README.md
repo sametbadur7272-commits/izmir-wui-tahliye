@@ -1,27 +1,36 @@
-# İzmir orman kenarı mahallelerinde yangın tahliyesi
+# Yangında yol kapanırsa kim çıkamaz?
 
-Orman yangınında yol kapanırsa kim çıkamaz? Yol ağı, yangın yayılımı (Rothermel/MTT), hava verisi (ERA5) ve araçla tahliye (SUMO) aynı çalışmada.
+Bir yerleşimin tek yolu yangında kapanırsa kaç kişi araçla dışarı çıkamaz ve ikinci çıkış nerede açılabilir? Bu depo soruyu iki ölçekte yanıtlar: Ege'nin 8 ilinde tarama, İzmir'de dört mahallede ayrıntılı yangın ve tahliye çalışması.
 
+- **Ege karar ekranı (canlı):** https://claude.ai/artifact/J5WBR4CBqiUM2B3nsbJs9d
+- **Proje sayfası ve video:** https://sametbadur.vercel.app/projeler/yangin-tahliye/
 - **Dijital ikiz (canlı):** https://sametbadur.vercel.app/dijital-ikiz/
-- **Proje sayfası:** https://sametbadur.vercel.app/projeler/yangin-tahliye/
-- **Ana çıktı:** [Buca Yıldızlar için iki pafta](paftalar/) (açıklama ve harita)
 
-**Durum:** Taslak. Sırada saha kontrolü ve kurum görüşmeleri var. Çalışılan yerler: Buca (Yıldızlar, Kaynaklar, Zafer) ve karşılaştırma için Bornova Yakaköy.
+**Durum:** Ön tarama. Sahada doğrulanmadı, resmî tahliye planı değildir.
 
-## İzmir geneli (28 Aralık 2026)
+## Ege taraması (30 Aralık 2026)
 
-- **Harita (canlı):** https://sametbadur.vercel.app/izmir-tek-yol/
-- 921 kırsal mahallenin 902'sinde veri yeterliydi; 610.143 yapının 141.283'ü (yaklaşık %23) tek yola bağlı çıktı. Sayılan şey kişi değil yapıdır; sahada doğrulanmadı.
-- Tarama aracı: [`tek_yol/`](tek_yol/) (Python ve PostGIS, saha formu). Haritanın dosyaları: [`izmir_harita/`](izmir_harita/).
+| İl | Kırsal yerleşim | Tek yola bağlı yapı | Kişi (tahmin) |
+|---|---:|---:|---:|
+| İzmir | 859 | 142.951 | 278.798 |
+| Muğla | 700 | 112.827 | 181.763 |
+| Aydın | 706 | 82.402 | 133.024 |
+| Manisa | 988 | 78.525 | 129.178 |
+| Afyonkarahisar | 558 | 66.712 | 95.492 |
+| Denizli | 597 | 52.475 | 71.516 |
+| Kütahya | 685 | 64.270 | 66.088 |
+| Uşak | 338 | 23.182 | 29.486 |
+| **Toplam** | **5.431** | **623.344** | **985.345** |
 
-## Yıldızlar kapanan yol haritası
+Kişi sayısı, TÜİK 2025 mahalle ve köy nüfusunun yapılara eşit bölünmesidir. Yazlıkçılar dahil bütün evler doluysa toplam en çok 1,55 milyon olur.
 
-Bir yola dokununca kimin mahsur kaldığını gösteren harita: [`yildizlar_harita/`](yildizlar_harita/) · canlı: https://claude.ai/artifact/Xa6kLy4jf54Q6prtwBnhUp
+Her yerleşim için iki sayfalık özet ve A3 pafta otomatik üretilir. Her ilin ilk 10 yeri [`paftalar_ege/`](paftalar_ege/) klasöründedir. Araç ve kullanımı: [`tek_yol/`](tek_yol/BENIOKU.md).
 
 ## Öne çıkan bulgular
 
-- Yıldızlar'da 873 kişinin tahminen 540–670'i arabayla yalnızca tek yoldan çıkabiliyor.
-- 256 kısa yol bağlantısı denendi; 26 m ve 78 m'lik iki yer öncelikli önerildi.
+- Buca Yıldızlar'da 873 kişinin yaklaşık 479'u arabayla yalnızca tek yoldan çıkabiliyor (%55).
+- 76 metrelik bir bağlantı orada 128 kişiye ikinci çıkış olabilir. Dereyi geçer, köprü ister.
+- Ağı bölen 191.164 yol parçası, 8 ilde PostGIS/pgRouting ile birebir aynı bulundu.
 - Kaynaklar'daki en kötü denemede 45. dakikada çıkılınca 756 aracın 98'i çıkamıyor, 15. dakikada çıkılınca hepsi çıkıyor.
 
 ## İçerik
@@ -31,8 +40,8 @@ Bir yola dokununca kimin mahsur kaldığını gösteren harita: [`yildizlar_hari
 | `dijital_ikiz/` | Dört mahallenin tarayıcıda çalışan 3B yangın ve tahliye simülasyonu |
 | `paftalar/` | Yıldızlar açıklama ve harita paftası (PDF ve görsel) |
 | `scripts/` | Numaralı analiz adımları (01–59). `57`: karar paketi, `58b` ve `58i`: simülasyon paketleri, `59`: pafta bulgusunun kontrolü |
-| `tek_yol/` | Tek yola bağlı yerleşim tarama aracı ve dört mahallelik örnek |
-| `izmir_harita/` | İzmir geneli tıklanabilir harita |
+| `tek_yol/` | Ege tarama aracı, karar ekranının kodu, otomatik rapor ve Yıldızlar örneği |
+| `paftalar_ege/` | 80 yer için otomatik üretilmiş 2 sayfa özet ve A3 pafta |
 | `karar_paketi/` | Mahalle özeti, uyarı süresi eşikleri, darboğaz yollar (CSV ve GeoJSON) |
 | `src/` | Rothermel, MTT ve rüzgâr azaltma modülleri |
 | `tests/` | 22 birim testi |
@@ -56,10 +65,11 @@ Bütün analiz ortamı için `environment.yml` ya da `requirements.lock.txt` kul
 - Modeli 2025 Buca ve Menderes–Seferihisar yangınlarıyla sınadım: yanan alanın biçimi kısmen tuttu, **zamanlama doğrulanamadı**.
 - Sahada kontrol edilmedi. Resmî tahliye planı değildir, acil durumda kullanılamaz.
 - Yol genişliği, şerit ve hız bilgisi OSM'de eksik olan yerlerde varsayıma dayanır.
-- İki paftayı çizen ve 256 kısa yol bağlantısını sıralayan özgün betikler elde yok. Ana bulguyu `scripts/59_yildizlar_tek_yol_kontrolu.py` ham yol verisinden yeniden hesaplar: Yıldızlar'da tek yola bağlı pay %76–80 (paftada %77), Kaynaklar %22–23 (%21), Yakaköy %37–39 (%38), Zafer %9–17 (%17). Aralık, nüfusun binalara nasıl dağıtıldığından gelir. Kısa yol sıralaması yeniden hesaplanmadı.
+- Yol genişliği ve arazinin sahibi açık veride yoktur. İkinci çıkış çizgileri kuş uçuşudur, yol önerisi değildir.
+- Nüfus yapılara eşit dağıtılır; ahır ve depo ayrılamaz. `scripts/59_yildizlar_tek_yol_kontrolu.py` önceki nüfus dağıtımıyla yazılmıştı, bu yüzden Yıldızlar payını %76–80 verir; güncel pay %55'tir.
 
 ## Kaynaklar ve lisans
 
 Kod: MIT. Yol ve bina: © OpenStreetMap katkıcıları (ODbL); İzmir taramasında yapılar Overture Maps (ODbL). Arazi örtüsü: ESA WorldCover (CC BY 4.0). Yükselti: Copernicus DEM. İkizde three.js (MIT) kullanılır. Kod yapay zekâ desteğiyle yazıldı.
 
-**In English:** Which homes in İzmir's forest-edge neighbourhoods cannot get out by car if a road closes in a wildfire? Road network, fire spread, weather and evacuation simulation, with a 3D digital twin. Draft; timing not validated.
+**In English:** If a settlement's only road closes in a wildfire, how many people cannot drive out, and where could a second way out go? A screening of 5,431 rural settlements in 8 Aegean provinces of Türkiye, with an interactive decision screen and automatic two-page briefs and A3 sheets, plus a detailed fire and evacuation study of four İzmir neighbourhoods. Draft; not verified in the field.
