@@ -12,6 +12,9 @@ Soru: Hangi kırsal yerleşimde kaç bina tek yola bağlı ve en yakın ikinci �
 | `yanan_ege.py` | 2024-2026 yanan alanları Sentinel-2'den çıkarır (`yanan_alan.py` ile) |
 | `ege_tara.py` | İl il tarar, sonuç `sonuc_<il kodu>.pkl` |
 | `paket.py` | Excel ve CSV listelerini ve harita ekranının verisini üretir |
+| `bina_bicim.py`, `karo_bicim.py` | Yapıların gerçek taban biçimlerini indirir, dereler ile birlikte ekran karolarına yazar |
+| `altlik_karo.py`, `altlik.js` | Ekranın altlığı: arazi örtüsü ve yükseklik; tarayıcıda her ölçekte keskin çizilir |
+| `altlik_ciz.py` | Aynı altlığı paftalar için çizer |
 | `ekran.html` | Yola tıkla ekranı; `paket.py` çıktısındaki `site/` klasörüne `index.html` adıyla konur |
 | `otomatik.py` | Form verisi geldikçe 2 sayfa özet ve A3 paftayı yeniler |
 | `toplu.py` | Listedeki yerler için 2 sayfa ve A3 paftayı toplu üretir (il, ilk N ya da hepsi) |
@@ -23,7 +26,11 @@ python ege_indir.py ege yer alan yol su raster bina
 python yanan_ege.py ege
 python ege_tara.py ege 35 45 09 20 48 03 43 64
 python paket.py ege urun
+python bina_bicim.py ege
+python karo_bicim.py ege urun/site
+python altlik_karo.py ege urun/site
 cp ekran.html urun/site/index.html
+cp altlik.js urun/site/
 python -m http.server -d urun/site 8000        # ekran: http://localhost:8000
 python toplu.py --veri ege --liste urun/Ege_oncelik_listesi.csv --il-basina 10 --cikti paftalar_ege
 python otomatik.py --veri ege --yer Yıldızlar --ilce Buca --gelen gelen_formlar --cikti raporlar

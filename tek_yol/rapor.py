@@ -41,16 +41,22 @@ def harita(S, alt, en, boy, etiket=12):
         g3 = P.geometry.iloc[:3]; x0, x1 = min(x0, g3.x.min()), max(x1, g3.x.max()); y0, y1 = min(y0, g3.y.min()), max(y1, g3.y.max())      # ilk üç giriş hep görünsün
     cx, cy = (x0+x1)/2, (y0+y1)/2; w = max(x1-x0+500, (y1-y0+500)*en/boy); w = np.ceil(w/(en/100)/500)*500*en/100; h = w*boy/en   # ölçek 500'ün katı
     f = plt.figure(figsize=(en/2.54, boy/2.54)); ax = f.add_axes([0, 0, 1, 1]); ax.set_xlim(cx-w/2, cx+w/2); ax.set_ylim(cy-h/2, cy+h/2); ax.set_facecolor('#F4F2E8'); ax.set_xticks([]); ax.set_yticks([])
-    if (K_/'zemin.png').exists():
-        import json; ax.imshow(plt.imread(K_/'zemin.png'), extent=json.loads((K_/'zemin.json').read_text()), zorder=0, interpolation='bilinear', aspect='auto'); ax.set_xlim(cx-w/2, cx+w/2); ax.set_ylim(cy-h/2, cy+h/2)
+    if (K_/'zemin.npz').exists():
+        import altlik_ciz; W_ = int(en/2.54*200); ax.imshow(altlik_ciz.ciz(K_/'zemin.npz', cx-w/2, cx+w/2, cy-h/2, cy+h/2, W_, round(W_*boy/en)), extent=(cx-w/2, cx+w/2, cy-h/2, cy+h/2), zorder=0, interpolation='lanczos', aspect='auto')
+    if 'su' in kat:
+        su_ = gpd.read_file(alt, layer='su').cx[cx-w/2:cx+w/2, cy-h/2:cy+h/2]
+        if len(su_): su_.plot(ax=ax, color='#4F97BD', lw=np.where(su_.nehir == 1, 1.7, 1.0), aspect=None, zorder=.4)
     harita.yanan = 'yanan' in kat
     if harita.yanan:
-        yn = gpd.read_file(alt, layer='yanan'); yn.plot(ax=ax, color='#5B2A86', alpha=.20, aspect=None, zorder=.5); yn.boundary.plot(ax=ax, color='#5B2A86', lw=1.1, ls=(0, (4, 2.5)), aspect=None, zorder=.6)
+        yn = gpd.read_file(alt, layer='yanan'); yn.plot(ax=ax, color='#7D3B4F', alpha=.24, aspect=None, zorder=.5); yn.boundary.plot(ax=ax, color='#5B2A86', lw=1.1, ls=(0, (4, 2.5)), aspect=None, zorder=.6)
     Y = yol.cx[cx-w/2:cx+w/2, cy-h/2:cy+h/2]; an = Y.sinif.str.split('_').str[0].isin(['motorway', 'trunk', 'primary', 'secondary', 'tertiary'])
     for k, r, l in ((~an, '#77716A', 2.0), (~an, 'white', 1.2), (an, '#77716A', 3.4), (an, '#FFD766', 2.4)):
         if k.any(): Y[k].plot(ax=ax, color=r, lw=l, aspect=None)
-    bina.cx[cx-w/2:cx+w/2, cy-h/2:cy+h/2].plot(ax=ax, color='#6E6259', markersize=1.6, marker='s', aspect=None)
-    if mah is not None: mah.plot(ax=ax, color=KIR, markersize=5, marker='s', aspect=None, zorder=4)
+    ince = w/en < 160 and 'bicim' in kat      # ölçek 1:16.000'den büyükse yapıların kendi biçimi, değilse nokta
+    if ince:
+        bi = gpd.read_file(alt, layer='bicim').cx[cx-w/2:cx+w/2, cy-h/2:cy+h/2]; bi[bi.no == 0].plot(ax=ax, color='#B9B0A4', edgecolor='#857B6F', lw=.3, aspect=None, zorder=3); bi[bi.no > 0].plot(ax=ax, color='#D0392F', edgecolor='#8F1A13', lw=.35, aspect=None, zorder=4)
+    else: bina.cx[cx-w/2:cx+w/2, cy-h/2:cy+h/2].plot(ax=ax, color='#6E6259', markersize=1.6, marker='s', aspect=None)
+    if mah is not None and not ince: mah.plot(ax=ax, color=KIR, markersize=5, marker='s', aspect=None, zorder=4)
     yazili = []
     for a_, g_ in sorted(((a, g) for a, g in zip(Y.ad, Y.geometry) if isinstance(a, str) and a not in ('', '(adsız)')), key=lambda q: -q[1].length):      # yol adları, her ad bir kez
         g_ = g_.intersection(__import__('shapely').box(cx-w/2*.9, cy-h/2*.9, cx+w/2*.9, cy+h/2*.9))
@@ -98,7 +104,7 @@ def main():
          Paragraph('İlk bakılacak yer', H2), Paragraph(f'1 numara: {en.bina} bina tek girişe bağlı. ' + (f'Başka bir yola en kısa boşluk {en.baglanti_m:.0f} metre.' if not pd.isna(en.baglanti_m) else '450 metre içinde ikinci çıkış için uygun boşluk yok, uyarı buraya erken gitmeli.'), G),
          Paragraph('Neden bu sıra? Bina sayısı; ormana yakınlık, poyraz ya da lodos yönünde orman bulunması ve ormanın yokuş aşağıda kalmasıyla çarpılarak artırıldı. Katsayılar bizim seçimimiz.', G), Paragraph('Öncelik sırası', H2), tablo(8, (1, 1.4, 1.6, 3.2, 3, 5.6)), Spacer(1, 5),
          Paragraph('* TÜİK 2025 mahalle nüfusu evlere eşit bölündü; yazlıkçılar dahil değildir. En az 5 binalık ve yola 300 metreden yakın yerler sayıldı. "En kısa boşluk" kuş uçuşu, yol önerisi değil: arazi, dere ve mülkiyet sahada ve belediyede bakılmalı.' if kp else '"En kısa boşluk" kuş uçuşu, yol önerisi değil. Kişi sayısı için nüfus ve toplam bina girilmeli.', KU), *arazi, PageBreak(), Paragraph(f'{s.yerlesim}: harita ve saha bulguları', H1)]
-    b, ol = harita(S, K/'altlik.gpkg', 17, 13.5); F += [Image(b, 17*cm, 13.5*cm), Paragraph(f'Ölçek 1:{ol:,}'.replace(',', '.') + '. Kırmızı daire: tek yola bağlı yerin girişi. Kırmızı kareler: yol kapanırsa mahsur kalan binalar. Yeşil kesik çizgi: ikinci çıkış için en kısa boşluk. Yollar: OpenStreetMap. Binalar: OpenStreetMap ve uydudan çıkarım (Overture Maps). Zemin: ESA WorldCover ve Copernicus DEM.' + (' Mor: 2024-2026 arasında yanan alan (Sentinel-2 uydusu); yeşil zemin 2021 tarihlidir.' if harita.yanan else '') + (' Mavi: tahliye buluşma yeri.' if harita.durak else '') + harita.dis, KU), Paragraph('Sahadan gelenler', H2)]
+    b, ol = harita(S, K/'altlik.gpkg', 17, 13.5); F += [Image(b, 17*cm, 13.5*cm), Paragraph(f'Ölçek 1:{ol:,}'.replace(',', '.') + '. Kırmızı daire: tek yola bağlı yerin girişi. Kırmızı yapılar: yol kapanırsa mahsur kalan binalar. Yeşil kesik çizgi: ikinci çıkış için en kısa boşluk. Yollar: OpenStreetMap. Binalar: OpenStreetMap ve uydudan çıkarım (Overture Maps). Zemin: ESA WorldCover ve Copernicus DEM.' + (' Mor kesik çizgi: 2024-2026 arasında yanan alan (Sentinel-2 uydusu); yeşil zemin 2021 tarihlidir.' if harita.yanan else '') + (' Mavi: tahliye buluşma yeri.' if harita.durak else '') + harita.dis, KU), Paragraph('Sahadan gelenler', H2)]
     if ko is None: F.append(Paragraph('Saha formu verisi henüz yok. Form doldurulunca bu bölüm kendiliğinden dolar.', G))
     else:
         g = lambda k: ko[k] if k in ko else pd.Series(index=ko.index, dtype=str)
@@ -117,18 +123,19 @@ def main():
     c.drawImage(ImageReader(b), 1.5*cm, 1.5*cm, 26*cm, 24.2*cm); c.rect(1.5*cm, 1.5*cm, 26*cm, 24.2*cm)
     t = tablo(20, (1.2, 1.4, 1.5, 2.1, 1.9, 3.9)); t.wrapOn(c, 12*cm, 22*cm); t.drawOn(c, 28.3*cm, H-3.9*cm-t._height)
     yy = H-3.9*cm-t._height-1.1*cm; c.setFont('K', 11.5); c.setFillColor(colors.black); c.drawString(28.3*cm, yy, 'Haritayı okuma'); yy -= .75*cm; c.setFont('N', 9.5)
-    for tur_, ac_ in (('daire', 'Tek giriş. Kapanırsa arkası mahsur kalır'), ('kare', 'Mahsur kalan bina'), ('gri', 'Başka çıkışı olan bina'), ('hat', 'İkinci çıkış için bakılacak boşluk'), *((('durak', 'Tahliye buluşma yeri'),) if harita.durak else ()), ('orman', 'Orman, ağaçlık'), ('acik', 'Tarla, otlak, açık alan'), *((('yanan', 'Yanan alan, 2024-2026 (uydu)'),) if harita.yanan else ())):
+    for tur_, ac_ in (('daire', 'Tek giriş. Kapanırsa arkası mahsur kalır'), ('kare', 'Mahsur kalan bina'), ('gri', 'Başka çıkışı olan bina'), ('hat', 'İkinci çıkış için bakılacak boşluk'), *((('durak', 'Tahliye buluşma yeri'),) if harita.durak else ()), ('orman', 'Orman, ağaçlık'), ('acik', 'Tarla, otlak, açık alan'), ('dere', 'Dere'), *((('yanan', 'Yanan alan, 2024-2026 (uydu)'),) if harita.yanan else ())):
         q = 28.7*cm; c.setLineWidth(.5); c.setStrokeColor(colors.HexColor('#888888'))
         if tur_ == 'daire': c.setFillColor(colors.HexColor('#E8A9A9')); c.circle(q, yy+3, 6, 0, 1); c.setFillColor(colors.HexColor(KIR)); c.circle(q, yy+3, 2.4, 0, 1)
-        elif tur_ in ('kare', 'gri'): c.setFillColor(colors.HexColor(KIR if tur_ == 'kare' else '#6E6259')); c.rect(q-3, yy, 6, 6, 0, 1)
+        elif tur_ in ('kare', 'gri'): c.setFillColor(colors.HexColor('#D0392F' if tur_ == 'kare' else '#B9B0A4')); c.rect(q-3, yy, 6, 6, 0, 1)
+        elif tur_ == 'dere': c.setStrokeColor(colors.HexColor('#4F97BD')); c.setLineWidth(1.6); c.line(q-9, yy+3, q+9, yy+3)
         elif tur_ == 'durak': c.setFillColor(colors.HexColor('#0B4F9E')); c.circle(q, yy+3, 4.5, 0, 1)
         elif tur_ == 'hat': c.setStrokeColor(colors.HexColor(YES)); c.setLineWidth(2); c.setDash(4, 2); c.line(q-9, yy+3, q+9, yy+3); c.setDash()
-        else: c.setFillColor(colors.HexColor({'orman': '#96BB8A', 'yanan': '#C9B8D6'}.get(tur_, '#F3EDD6'))); c.rect(q-9, yy-1, 18, 9, 1, 1)
+        else: c.setFillColor(colors.HexColor({'orman': '#BCD6A8', 'yanan': '#ABA38C'}.get(tur_, '#F7F2E2'))); c.rect(q-9, yy-1, 18, 9, 1, 1)
         c.setFillColor(colors.black); c.drawString(29.4*cm, yy, ac_); yy -= .62*cm
     if arazi:
         for z in arazi:
             wz, hz = z.wrap(11.8*cm, 20*cm); yy -= hz+3
             if yy < 5*cm: break
             z.drawOn(c, 28.3*cm, yy)
-    p = Paragraph('Kırmızı daire: girişin yeri. Kırmızı kareler: yol kapanırsa mahsur kalan binalar. Yeşil kesik çizgi: kuş uçuşu en kısa boşluk, yol önerisi değil. Yollar: OpenStreetMap. Binalar: OpenStreetMap ve uydudan çıkarım (Overture Maps). Zemin: ESA WorldCover (2021) ve Copernicus DEM.' + harita.dis + (' * TÜİK 2025 nüfusu evlere eşit bölündü.' if kp else ''), KU); p.wrapOn(c, 12*cm, 4*cm); p.drawOn(c, 28.3*cm, 1.6*cm); c.save(); print(o1, o2)
+    p = Paragraph('Kırmızı daire: girişin yeri. Kırmızı yapılar: yol kapanırsa mahsur kalan binalar. Yeşil kesik çizgi: kuş uçuşu en kısa boşluk, yol önerisi değil. Yollar: OpenStreetMap. Binalar: OpenStreetMap ve uydudan çıkarım (Overture Maps). Zemin: ESA WorldCover (2021) ve Copernicus DEM.' + harita.dis + (' * TÜİK 2025 nüfusu evlere eşit bölündü.' if kp else ''), KU); p.wrapOn(c, 12*cm, 4*cm); p.drawOn(c, 28.3*cm, 1.6*cm); c.save(); print(o1, o2)
 if __name__ == '__main__': main()

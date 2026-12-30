@@ -13,7 +13,7 @@ from pathlib import Path
 import numpy as np, pandas as pd, geopandas as gpd
 from PIL import Image
 BURASI = Path(__file__).resolve().parent; sys.path.insert(0, str(BURASI))
-import tarama, ege_tara as E
+import tarama, altlik_ciz, ege_tara as E
 
 def koy_klasoru(veri, yer, ilce, hedef):
     """Ege taramasının sonucundan seçilen yerleşimi alır; sayılar karar ekranı ve listeyle aynı olur.
@@ -37,21 +37,25 @@ def koy_klasoru(veri, yer, ilce, hedef):
     if f.exists():
         yn = gpd.read_file(f, bbox=(w, s, e, n)).to_crs(E.CRS)
         if len(yn): gpd.GeoDataFrame(geometry=gpd.GeoSeries([yn.buffer(12).union_all().buffer(-12).simplify(8)], crs=E.CRS).explode(ignore_index=True)).to_file(Path(hedef) / 'altlik.gpkg', layer='yanan')
-    zemin(veri, q, Path(hedef))
-
-RENK = {10: (150, 187, 138), 20: (186, 204, 158), 30: (226, 230, 200), 40: (243, 237, 214), 50: (232, 226, 218), 60: (232, 226, 214), 80: (165, 200, 224), 90: (180, 210, 200)}
-def zemin(veri, q, hedef):
-    """Harita zemini: arazi örtüsü (ESA WorldCover) ve kabartma (Copernicus DEM), 8 m aralıklı."""
-    wc = tarama.raster(sorted(map(str, Path(veri).glob('wc_*.tif')))); dem = tarama.raster(sorted(map(str, Path(veri).glob('dem_*.tif'))))
-    x0, x1, y0, y1 = q[:, 0].min() - 3000, q[:, 0].max() + 3000, q[:, 1].min() - 3000, q[:, 1].max() + 3000
-    gen = max(x1 - x0, y1 - y0); x0, x1, y0, y1 = (x0 + x1 - gen) / 2, (x0 + x1 + gen) / 2, (y0 + y1 - gen) / 2, (y0 + y1 + gen) / 2; a_ = max(8., gen / 2500)      # kareye tamamla, yatay kâğıtta boş kalmasın
-    xs, ys = np.arange(x0, x1, a_), np.arange(y1, y0, -a_); X, Y = np.meshgrid(xs, ys); P = np.column_stack([X.ravel(), Y.ravel()])
-    k = np.nan_to_num(wc(P, E.CRS)).astype(int).reshape(X.shape); h = np.nan_to_num(dem(P, E.CRS)).reshape(X.shape)
-    from scipy.ndimage import gaussian_filter
-    im = np.full((*X.shape, 3), 238.)
-    for a, c in RENK.items(): im[k == a] = c
-    im = gaussian_filter(im, (1, 1, 0)); dy, dx = np.gradient(gaussian_filter(h, 3), a_); im *= np.clip(1 + (dx - dy) * .7, .72, 1.12)[..., None]
-    Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)).save(hedef / 'zemin.png'); (hedef / 'zemin.json').write_text(json.dumps([x0, x1, y0, y1]))
+    f = sorted((Path(veri) / 'bicim').glob('*.npz')); sec = []      # yapıların gerçek taban biçimi (bina_bicim.py)
+    from scipy.spatial import cKDTree
+    import shapely
+    for y in f:
+        v = np.load(y)
+        c = v['c']
+        if not len(c) or c[:, 0].max() < w or c[:, 0].min() > e or c[:, 1].max() < s or c[:, 1].min() > n: continue
+        ic = (c[:, 0] > w) & (c[:, 0] < e) & (c[:, 1] > s) & (c[:, 1] < n)
+        if ic.any():
+            no = np.repeat(np.arange(len(c)), v['n']); m = ic[no]; p = v['p'][m]; sec.append(shapely.polygons(shapely.linearrings(np.column_stack(E.tr(p[:, 0], p[:, 1])), indices=np.unique(no[m], return_inverse=True)[1])))
+    if sec:
+        B = gpd.GeoDataFrame(geometry=np.concatenate(sec), crs=E.CRS).drop_duplicates('geometry'); kume = np.concatenate([[i + 1] * len(m) for i, m in enumerate(mahsur)]); T = cKDTree(np.vstack(mahsur.values))
+        d, j = T.query(shapely.get_coordinates(shapely.centroid(B.geometry.values))); B['no'] = np.where(d < 2.5, kume[j], 0); B.to_file(Path(hedef) / 'altlik.gpkg', layer='bicim')
+    f = Path(veri) / 'su.parquet'
+    if f.exists():
+        import pyarrow.parquet as pq
+        t = pq.read_table(f, columns=['bbox', 'geometry', 'class']).to_pandas(); bb = pd.DataFrame(list(t.bbox)); t = t[((bb.xmax > w) & (bb.xmin < e) & (bb.ymax > s) & (bb.ymin < n)).values & t['class'].isin(['stream', 'river']).values]; g_ = shapely.from_wkb(t.geometry.values); cizgi = np.isin(shapely.get_type_id(g_), (1, 5))
+        if cizgi.any(): gpd.GeoDataFrame({'nehir': (t['class'].values[cizgi] == 'river').astype(int)}, geometry=g_[cizgi], crs=4326).to_crs(E.CRS).to_file(Path(hedef) / 'altlik.gpkg', layer='su')
+    altlik_ciz.kaydet(veri, tarama, E.CRS, q, Path(hedef) / 'zemin.npz')
 
 def kobo_cek(ayar, gelen):
     """KoboToolbox API'sinden kayıtları CSV olarak indirir."""

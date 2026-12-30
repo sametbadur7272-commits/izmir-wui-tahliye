@@ -74,21 +74,24 @@ details{padding:0 14px 10px;font-size:12.5px;color:var(--a)}
 <div><i style="background:#b3261e;border-radius:9px;color:#fff;font:700 9px/12px system-ui;text-align:center">108</i>Tek giriş: kapanırsa mahsur kalan kişi</div>
 <div><i style="border-top:4px solid #b3261e;height:0"></i>Tek bağlantı yolu (koyu: çok kişi)</div>
 <div><i style="border-top:4px solid #fff;outline:1px solid #8d877b;height:0"></i>Başka çıkışı olan yol</div>
-<div><i style="width:7px;height:7px;margin:0 10px 0 9px;background:#b3261e"></i>Mahsur kalan ev, yapı</div>
+<div><i style="width:10px;height:8px;margin:0 8px;background:#d0392f;border:1px solid #8f1a13"></i>Mahsur kalabilecek yapı</div>
+<div><i style="width:10px;height:8px;margin:0 8px;background:#b9b0a4;border:1px solid #857b6f"></i>Başka çıkışı olan komşu yapı</div>
 <div><i style="border-top:3px dashed #00753a;height:0"></i>2. çıkış için bakılacak yer</div>
-<div><i style="background:#96bb8a"></i>Orman, ağaçlık</div><div><i style="background:#f3edd6"></i>Tarla, otlak</div>
-<div><i style="border:1.5px dashed #5b2a86;background:rgba(91,42,134,.16)"></i>2024–2026 yanan alan (uydu)</div></details></div>
+<div><i style="background:#bcd6a8;border:1px solid #8fae7f"></i>Orman, ağaçlık</div><div><i style="background:#f7f2e2;border:1px solid #ddd5bf"></i>Tarla, otlak</div><div><i style="border-top:2px solid #4f97bd;height:0"></i>Dere</div>
+<div><i style="border:1.5px dashed #5b2a86;background:rgba(125,59,79,.24)"></i>2024–2026 yanan alan (uydu)</div></details></div>
 <div id="kutu" role="status"></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="altlik.js"></script>
 <script>
 const $=s=>document.querySelector(s), nf=n=>Number(n).toLocaleString('tr-TR'), esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const RENK={A:'#b3261e',B:'#d97706',C:'#8a8f8b'};
-const map=L.map('map',{preferCanvas:true,zoomControl:true,minZoom:7,maxZoom:17,zoomSnap:.5}).setView([38.35,28.4],8);
+const map=L.map('map',{preferCanvas:true,zoomControl:true,minZoom:7,maxZoom:18,zoomSnap:.5}).setView([38.35,28.4],8);
 L.control.scale({imperial:false,position:'bottomleft'}).addTo(map);map.attributionControl.addAttribution('© OpenStreetMap katkıcıları · Overture · ESA WorldCover · Copernicus');
 ['zemin','bolge','yol','ikinci'].forEach((p,i)=>map.createPane(p).style.zIndex=210+i*40);
 map.createPane('alt').style.zIndex=285;map.createPane('ev').style.zIndex=300;map.createPane('rk').style.zIndex=430;
 const cv={sinir:L.canvas({pane:'bolge'}),yol:L.canvas({pane:'yol',tolerance:9}),alt:L.canvas({pane:'alt'}),bolge:L.canvas({pane:'bolge'})};
-map.createPane('kara').style.zIndex=205;
+const ALT=altlikKur(map,'zemin');
+map.createPane('su').style.zIndex=240;map.createPane('kara').style.zIndex=205;
 map.createPane('yanik').style.zIndex=350;
 const yanikG=L.layerGroup().addTo(map);
 const karaG=L.layerGroup().addTo(map),noktaG=L.layerGroup().addTo(map),ilG=L.layerGroup().addTo(map),zeminG=L.layerGroup().addTo(map),bolgeG=L.layerGroup().addTo(map),adG=L.layerGroup().addTo(map),rkG=L.layerGroup().addTo(map),genelG=L.layerGroup().addTo(map),yolG=L.layerGroup().addTo(map),secG=L.layerGroup().addTo(map);
@@ -97,17 +100,25 @@ const coz=a=>{let y=0,x=0,o=[];for(let i=0;i<a.length;i+=2){y+=a[i];x+=a[i+1];o.
 const uz=h=>h.reduce((s,p,i)=>i?s+map.distance(h[i-1],p):0,0);
 function karoAdlari(){const b=map.getBounds(),o=[];for(let a=Math.floor(b.getSouth()*2);a<=Math.floor(b.getNorth()*2);a++)for(let c=Math.floor(b.getWest()*2);c<=Math.floor(b.getEast()*2);c++)o.push(a+'_'+c);return o}
 const evler={};
+const cozB=a=>{const p=new Float64Array(a.length),o=[];let s=0,j=0,la=0,lo=0;for(let i=0;i<a.length;){const n=a[i++];la+=a[i++];lo+=a[i++];let y=la,x=lo;o.push(j);p[j++]=y/5e5;p[j++]=x/5e5;for(let k=1;k<n;k++){y+=a[i++];x+=a[i++];p[j++]=y/5e5;p[j++]=x/5e5}}o.push(j);return{p,o:Int32Array.from(o)}};
 async function evKaro(ad){
-  if(evler[ad]||!(OZ.bina||[]).includes(ad))return;evler[ad]={p:[],g:[]};
-  try{const d=await fetch('b/'+ad+'.json').then(r=>{if(!r.ok)throw 0;return r.json()});let y=0,x=0;const n=d.n,p=new Float64Array(n.length);
-    for(let i=0;i<n.length;i+=2){y+=n[i];x+=n[i+1];p[i]=y/1e5;p[i+1]=x/1e5}evler[ad]={p,g:d.g};evL.redraw();girisler()}catch(e){delete evler[ad]}
+  if(evler[ad]||!(OZ.bina||[]).includes(ad))return;evler[ad]={g:[]};
+  const al=y=>fetch(y+ad+'.json').then(r=>{if(!r.ok)throw 0;return r.json()});
+  try{evler[ad].g=(await al('b/')).g;girisler();const y=await al('y/');Object.assign(evler[ad],{m:cozB(y.m),k:cozB(y.k),w:y.w.map(q=>{const h=[];let a=0,b=0;for(let i=1;i<q.length;i+=2){a+=q[i];b+=q[i+1];h.push(a/1e5,b/1e5)}return{r:q[0],h}})});evL.redraw();suL.redraw()}catch(e){delete evler[ad]}
 }
-// mahsur kalabilecek yapılar: karo karo çizilen küçük kareler
-const evL=new (L.GridLayer.extend({createTile(c){const t=document.createElement('canvas'),s=this.getTileSize(),k=devicePixelRatio>1?2:1;t.width=s.x*k;t.height=s.y*k;
-  const g=t.getContext('2d');g.scale(k,k);const nw=map.unproject([c.x*256-6,c.y*256-6],c.z),se=map.unproject([c.x*256+262,c.y*256+262],c.z),r=c.z>=16?7:c.z>=15?5:c.z>=14?3.4:2.2;
-  g.fillStyle='#b3261e';g.strokeStyle='rgba(255,255,255,.9)';g.lineWidth=.8;
-  for(const a in evler){const p=evler[a].p;for(let i=0;i<p.length;i+=2)if(p[i]<nw.lat&&p[i]>se.lat&&p[i+1]>nw.lng&&p[i+1]<se.lng){const q=map.project([p[i],p[i+1]],c.z),X=q.x-c.x*256-r/2,Y=q.y-c.y*256-r/2;g.fillRect(X,Y,r,r);c.z>=14&&g.strokeRect(X,Y,r,r)}}
-  return t}}))({pane:'ev',minZoom:13,maxZoom:17}).addTo(map);
+const pro=c=>{const n=256*2**c.z,x=c.x*256,y=c.y*256;return[lo=>(lo+180)/360*n-x,la=>(1-Math.asinh(Math.tan(la*Math.PI/180))/Math.PI)/2*n-y]};
+const tuval=(L_,c)=>{const t=document.createElement('canvas'),k=devicePixelRatio>1?2:1;t.width=t.height=256*k;const g=t.getContext('2d');g.scale(k,k);g.lineJoin=g.lineCap='round';const nw=map.unproject([c.x*256-20,c.y*256-20],c.z),se=map.unproject([c.x*256+276,c.y*256+276],c.z);return{t,g,nw,se}};
+// dereler
+const suL=new (L.GridLayer.extend({createTile(c){const{t,g,nw,se}=tuval(this,c),[X,Y]=pro(c);
+  for(const a in evler)for(const w of evler[a].w||[]){const h=w.h;let ic=false;for(let i=0;i<h.length;i+=2)if(h[i]<nw.lat+.02&&h[i]>se.lat-.02&&h[i+1]>nw.lng-.02&&h[i+1]<se.lng+.02){ic=true;break}if(!ic)continue;
+    g.beginPath();for(let i=0;i<h.length;i+=2)i?g.lineTo(X(h[i+1]),Y(h[i])):g.moveTo(X(h[1]),Y(h[0]));g.strokeStyle='#4f97bd';g.lineWidth=(w.r?2.6:1.5)*(c.z>=16?1.5:c.z>=14?1:.7);g.stroke()}
+  return t}}))({pane:'su',minZoom:12,maxZoom:18}).addTo(map);
+// yapılar: gerçek taban biçimi (kırmızı: mahsur kalabilir, gri: başka çıkışı olan komşu)
+const evL=new (L.GridLayer.extend({createTile(c){const{t,g,nw,se}=tuval(this,c),[X,Y]=pro(c);
+  const ciz=(B,dolgu,cizgi,kal)=>{const{p,o}=B;g.beginPath();for(let j=0;j<o.length-1;j++){const s=o[j],e=o[j+1];if(p[s]>nw.lat||p[s]<se.lat||p[s+1]<nw.lng||p[s+1]>se.lng)continue;g.moveTo(X(p[s+1]),Y(p[s]));for(let i=s+2;i<e;i+=2)g.lineTo(X(p[i+1]),Y(p[i]));g.closePath()}g.fillStyle=dolgu;g.fill();g.strokeStyle=cizgi;g.lineWidth=kal;g.stroke()};
+  for(const a in evler)if(evler[a].k&&c.z>=14)ciz(evler[a].k,'#b9b0a4',c.z>=15?'#857b6f':'#b9b0a4',c.z>=16?.9:.6);
+  for(const a in evler)if(evler[a].m)ciz(evler[a].m,'#d0392f',c.z>=15?'#8f1a13':'#c22d24',c.z>=16?1:c.z>=15?.8:1.1);
+  return t}}))({pane:'ev',minZoom:13,maxZoom:18}).addTo(map);
 function girisler(){
   rkG.clearLayers();const z=map.getZoom();if(z<13)return;const b=map.getBounds().pad(.05),yer=[],a=[];
   for(const k in evler)for(const g of evler[k].g){const p=[g[0]/1e5,g[1]/1e5];if(b.contains(p))a.push([g,p])}
@@ -124,18 +135,22 @@ async function karo(ad){
   if(yuklu[ad]||!OZ.karo.includes(ad))return;
   const y=yuklu[ad]={kat:[],veri:[]};
   const [a,c]=ad.split('_').map(Number);
-  L.imageOverlay('z/'+ad+'.jpg',[[a/2,c/2],[(a+1)/2,(c+1)/2]],{pane:'zemin'}).addTo(zeminG);
+  if(!ALT)L.imageOverlay('z/'+ad+'.jpg',[[a/2,c/2],[(a+1)/2,(c+1)/2]],{pane:'zemin'}).addTo(zeminG);
   let d;try{const r=await fetch('k/'+ad+'.json');if(!r.ok)throw 0;d=await r.json()}catch(e){delete yuklu[ad];$('#ipucu').textContent='Bu bölgenin yolları yüklenemedi. Haritayı biraz kaydırıp yeniden dene.';return}
   for(const il in d)for(const e of d[il]){
     const h=coz(e[0]),kop=e.length>2&&e[4]>=5;
     const kk=e[7]||0,l=L.polyline(h,{renderer:cv.yol,color:kop?renk(kk):'#fffdf8',weight:kop?(kk>=100?4:kk>=30?3.2:2.4):2.2});
     l.a=L.polyline(h,{renderer:cv.alt,color:kop?'#fff':'#8d877b',weight:l.options.weight+1.8,interactive:false});
+    l.w0=l.options.weight;l.options.weight=l.w0*(yolK||1);l.a.options.weight=l.options.weight+1.5;
     l.d={il,t:e[1],e,h,b:L.latLngBounds(h)};l.on('click',ev=>{L.DomEvent.stop(ev);tikla(l)});y.kat.push(l);
   }
   goster();
   boya();
 }
+let yolK=0,altK=null;
+const yolKal=z=>z<12.5?.55:z<13.5?.75:z<14.5?1:z<15.5?1.45:z<16.5?2.1:3;
 function goster(){
+  const kl=yolKal(map.getZoom());if(kl!==yolK){yolK=kl;for(const ad in yuklu)for(const l of yuklu[ad].kat){l.options.weight=l.w0*kl;l.a.options.weight=l.w0*kl+1.5}for(const c of[cv.yol,cv.alt])if(c._map&&c._ctx){c._redrawBounds=null;c._redraw()}}
   const y=map.getZoom()>=12,g=map.getBounds().pad(.25);
   for(const ad in yuklu)for(const l of yuklu[ad].kat)y&&g.intersects(l.d.b)?(yolG.hasLayer(l)||(yolG.addLayer(l.a),yolG.addLayer(l))):(yolG.hasLayer(l)&&(yolG.removeLayer(l),yolG.removeLayer(l.a)));
 }
@@ -227,7 +242,8 @@ function liste(){
   const sn=await fetch('sinir.json').then(r=>r.ok?r.json():{}).catch(()=>({}));
   for(const ad in sn){
     const b=L.latLngBounds(sn[ad].flat());L.tooltip({permanent:true,direction:'center',className:'ad il'}).setLatLng(b.getCenter()).setContent(esc(ad)).addTo(ilG)}
-  fetch('yanik.json').then(r=>r.ok?r.json():[]).then(yk=>{for(const p of yk)L.polygon(p,{pane:'yanik',color:'#5b2a86',weight:1.4,dashArray:'5 4',smoothFactor:1.6,fillColor:'#5b2a86',fillOpacity:.16,interactive:false}).addTo(yanikG)}).catch(()=>{});
+  fetch('yanik.json').then(r=>r.ok?r.json():[]).then(yk=>{for(const p of yk)L.polygon(p,{pane:'yanik',color:'#5b2a86',weight:1.4,dashArray:'5 4',smoothFactor:1.6,fillColor:'#7d3b4f',fillOpacity:.24,interactive:false}).addTo(yanikG)}).catch(()=>{});
+  if(ALT)altK=ALT.ekle(OZ.bina).addTo(map);
   L.imageOverlay('z/genel.jpg',[[36.25,26],[39.95,31.65]],{pane:'kara'}).addTo(genelG);map.setMaxBounds([[35.6,24.8],[40.6,32.8]]);
   bolgeler();noktalar();liste();if(innerWidth<760)$('#lej details').open=false;map.on('moveend',yolGorunum);map.on('zoomend',genel);genel();
   map.fitBounds(Y.map(r=>r.ll));
